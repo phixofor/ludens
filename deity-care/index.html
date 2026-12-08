@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#3b2d5c">
+<title>Deity Care</title>
+<style>
+:root{--ink:#2b2140;--paper:#fff7e6;--pink:#ff5d8f;--sun:#ffd23f;--bg:#3b2d5c}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);overscroll-behavior:none;
+  font-family:ui-rounded,"SF Pro Rounded","Nunito","Trebuchet MS",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#app{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:520px;margin:0 auto;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#hud{display:flex;align-items:center;gap:10px;padding:8px 12px;color:var(--paper);font-weight:800;font-size:15px}
+#clock{min-width:82px;font-variant-numeric:tabular-nums}
+#meter{flex:1;height:24px;border:3px solid var(--paper);border-radius:12px;position:relative;overflow:hidden;background:#0004}
+#fill{height:100%;width:0;background:#4ade80;transition:width .2s,background .3s}
+#meter span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;letter-spacing:2px}
+#meter.hot{animation:hot .4s infinite alternate}
+@keyframes hot{to{border-color:var(--pink);transform:scale(1.03)}}
+#coins::before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--sun);border:2px solid #b45309;margin-right:5px;vertical-align:-2px}
+#mute{width:44px;height:44px;margin:-6px -6px -6px 0;border:0;background:none;color:var(--paper);font:inherit;font-size:20px}
+#mute.off{opacity:.35;text-decoration:line-through}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas#c{display:block;touch-action:none;border-radius:14px}
+#ticker{height:66px;padding:4px 14px 8px;color:var(--paper);font-size:13px;line-height:1.3;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+#ticker p.old{opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+#ov{position:absolute;inset:0;z-index:5;background:var(--bg);overflow-y:auto;display:none;flex-direction:column;align-items:center;gap:12px;
+  padding:calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#ov.on{display:flex}
+#ov>:first-child{margin-top:auto}#ov>:last-child{margin-bottom:auto}
+.logo{font-size:clamp(56px,19vw,92px);line-height:.85;font-weight:900;color:var(--sun);text-align:center;transform:rotate(-4deg);
+  text-shadow:3px 3px 0 var(--pink),7px 7px 0 var(--ink);letter-spacing:-2px;margin-bottom:10px}
+.logo.sm{font-size:clamp(40px,13vw,64px);color:var(--pink);text-shadow:3px 3px 0 var(--sun),7px 7px 0 var(--ink)}
+h2{color:var(--paper);font-size:25px;font-weight:900;text-align:center}
+.sub{color:var(--paper);text-align:center;font-size:15px;line-height:1.35;max-width:420px}
+.tag{color:var(--pink);font-weight:900;font-size:21px;text-align:center;line-height:1.15}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:10px 12px;width:100%;max-width:420px;
+  text-align:left;font:inherit;color:inherit;display:flex;gap:10px;align-items:center;flex:none}
+.card.col{flex-direction:column;align-items:stretch;gap:5px}
+.card b{font-size:16px}.card small{display:block;font-size:13px;line-height:1.3;margin-top:2px}
+.card.win{background:var(--sun)}
+button.card{cursor:pointer}
+button.card:active,.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn{background:var(--sun);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);font:inherit;font-weight:900;font-size:19px;
+  padding:12px 26px;min-height:56px;color:var(--ink);cursor:pointer;flex:none}
+.btn.sm{font-size:16px;padding:6px 12px;min-height:48px;min-width:64px}
+.btn[disabled]{opacity:.4}
+.pow{display:inline-block;background:var(--pink);color:#fff;font-weight:900;font-size:11px;padding:1px 7px;border-radius:8px;letter-spacing:.5px}
+.stars{color:#e8a400;font-size:15px;white-space:nowrap}.stars i{color:#d8cdb4;font-style:normal}
+.sig{font-style:italic;opacity:.7}
+.av{width:64px;height:66px;flex:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span id="clock">MON 9:00</span>
+    <div id="meter" role="meter" aria-label="Chaos" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div><span>CHAOS</span></div>
+    <span id="coins">0</span>
+    <button id="mute" aria-label="Toggle sound">&#9834;</button>
+  </div>
+  <div id="stage"><canvas id="c"></canvas></div>
+  <div id="ticker" aria-live="polite"></div>
+  <div id="ov"></div>
+</div>
+<script>
+//<SIM>
+// Everything the game decides lives in this block, so `node test.js` can run it without a browser.
+const W = 360, H = 520, FLOOR = { x0: 24, x1: 336, y0: 132, y1: 390 };
+const NEEDS = ['food', 'nap', 'potty', 'fun'];
+const ST = {
+  food:  { x: 8,   y: 8,   w: 164, h: 96, label: 'SNACKS',   noun: 'snack table', col: '#fbbf24' },
+  nap:   { x: 188, y: 8,   w: 164, h: 96, label: 'NAP MATS', noun: 'nap mats',    col: '#c4b5fd' },
+  potty: { x: 8,   y: 416, w: 164, h: 96, label: 'POTTY',    noun: 'potty',       col: '#7dd3fc' },
+  fun:   { x: 188, y: 416, w: 164, h: 96, label: 'SANDBOX',  noun: 'sandbox',     col: '#86efac' },
+  out:   { x: 134, y: 218, w: 92,  h: 84, label: 'TIME-OUT', noun: 'naughty rug', col: '#cbd5e1' },
+};
+const BASE = { food: 1.8, nap: 1.5, potty: 2.0, fun: 2.2 }; // need points lost per second, out of 100
+
+const GODS = [
+  { id: 'zeus', name: 'Zeus', age: '3', col: '#7dd3fc', power: 'LIGHTNING', desc: 'Zaps the nearest kid, and everyone standing in a puddle.',
+    quirk: 'Thinks he is in charge. Is three.', parent: 'Kronos (dad), legally not allowed near the snack table' },
+  { id: 'poseidon', name: 'Poseidon', age: '2½', col: '#2dd4bf', power: 'FLOOD', desc: 'Never has small accidents. Floods the room and closes the potty.',
+    quirk: 'Potty-trained "in theory".', parent: 'Rhea, exhausted mother of six' },
+  { id: 'thor', name: 'Thor', age: '3', col: '#f87171', power: 'HAMMER TIME', desc: 'Knocks every kid off every station.',
+    quirk: 'Crusts must be cut off. Or else.', parent: 'Odin, All-Father, one (1) car seat' },
+  { id: 'medusa', name: 'Medusa', age: '4', col: '#bef264', power: 'THE LOOK', desc: "Turns the nearest kid to stone for a while. (Statues don't get hungry…)",
+    quirk: 'Undefeated at staring contests.', parent: "Medusa's mum (replying via periscope)" },
+  { id: 'loki', name: 'Loki', age: '3, allegedly', col: '#34d399', power: 'OPPOSITE DAY', desc: "Scrambles everybody's thought bubbles.",
+    quirk: 'Not actually enrolled. Showed up anyway.', parent: 'Loki\'s "mother" (handwriting matches Loki\'s)' },
+  { id: 'cthulhu', name: 'Cthulhu', age: 'yes', col: '#84a98c', power: 'THE WHISPER', desc: 'Drains the fun out of every kid nearby.',
+    quirk: 'Always sleepy. Has been since before time.', parent: 'A VOICE FROM BENEATH THE CAR PARK', decay: { nap: 1.5 } },
+  { id: 'hades', name: 'Hades', age: '4, goth phase', col: '#a78bfa', power: 'IMAGINARY FRIENDS', desc: 'Summons skeletons that hog station seats. Tap them to shoo.',
+    quirk: 'LIKES time-out. It counts as playtime.', parent: 'Hades (signed it himself, in black crayon)' },
+  { id: 'midas', name: 'Midas', age: '3', col: '#fcd34d', power: 'GOLDEN TOUCH', desc: 'Turns the nearest station to solid gold. Unusable, but +12 coins.',
+    quirk: 'Sticky fingers. Expensive ones.', parent: 'Midas Sr. (sent from a solid gold phone, excuse typos)' },
+  { id: 'cupid', name: 'Cupid', age: '2', col: '#f9a8d4', power: 'ARROWS', desc: 'Two kids fall in love and ignore you completely.',
+    quirk: 'Armed. Nobody checked the bag.', parent: 'Aphrodite ✓' },
+  { id: 'dionysus', name: 'Dionysus', age: '3', col: '#d8b4fe', power: 'RAVE', desc: 'Everyone abandons their station to party. Fun maxed, naps ruined.',
+    quirk: 'Brings his own "juice".', parent: 'Semele, who has stopped asking questions' },
+  { id: 'fenrir', name: 'Fenrir', age: 'puppy', col: '#94a3b8', power: 'CHOMP', desc: 'Eats the snack table. Snacks are closed.',
+    quirk: 'Always hungry. Destined to eat the sun.', parent: "Loki (3). Yes, he's the dad. Norse mythology is a lot.", decay: { food: 1.5 } },
+  { id: 'pandora', name: 'Pandora', age: '4', col: '#fdba74', power: 'THE BOX', desc: 'Unleashes two random meltdowns that are not even hers.',
+    quirk: 'Has a box. Says it is "a surprise".', parent: 'Hephaestus (I built her. Long story.)' },
+];
+
+const L = { // what the incident log says; {a} did it, {b}/{c} had it done to them
+  zeus: ["{a} threw a lightning bolt at {b}. {b}'s hair is now a lifestyle.",
+    '{a} smote {b} over a juice box dispute. HR has been notified. HR is {a}\'s dad.',
+    '{a} zapped {b}. "{b} started it," said {a}, thunderously, lying.'],
+  zeusWet: ['{a} electrified a puddle. {n} toddlers have briefly achieved enlightenment.',
+    '{a} discovered that water conducts. So did {n} other children.'],
+  zeusNone: ['{a} threw lightning at nobody in particular. The ceiling is thinking about what it did.'],
+  poseidon: ['{a} flooded the room. The potty is now technically the sea.',
+    '{a} had an accident. The insurance company is calling it "an act of god".',
+    '{a} summoned the tide indoors. Somewhere, a goldfish cracker swims free.'],
+  thor: ['{a} dropped the hammer. Everyone fell off everything.',
+    '{a} had a tantrum measured at 6.2 on the Richter scale.',
+    '{a} smashed the floor because the crusts were not cut off. Naps: cancelled.'],
+  medusa: ['{a} gave {b} A Look. {b} is now a tasteful garden statue.',
+    '{a} won the staring contest. {b} is granite. Parents will be informed in writing.',
+    '{a} petrified {b}. On the bright side, {b} has never been so well-behaved.'],
+  medusaNone: ['{a} glared at the wall. The wall is unchanged, being already a wall.'],
+  loki: ["{a} swapped everyone's thought bubbles. Trust nothing. Especially {a}.",
+    '{a} announced it is Opposite Day. It is not. Or is it. (It is not.)',
+    '{a} is lying about what everyone needs. {a} is three and this is the whole personality.'],
+  cthulhu: ['{a} whispered something. {n} children now know the true shape of time and are NOT having fun.',
+    '{a} showed the class a drawing. It was the void. {n} children stared back.',
+    '{a} woke up cranky. {n} children are gibbering. One is doing it in Latin.'],
+  cthulhuNone: ['{a} whispered into the dark. Nobody was close enough to hear. The class hamster, however, has resigned.'],
+  hades: ['{a} invited some imaginary friends. They are not imaginary. They are taking up seats. Tap to shoo.',
+    '{a} raised the dead to hold a spot in line. Tap the skeletons to shoo them.',
+    'Two skeletons have clocked in. {a} says they are "with me". Tap to shoo.'],
+  midas: ['{a} touched the {s}. It is now solid gold, unusable, and worth more than the building. (+12)',
+    '{a} hugged the {s}. Congratulations on your new 24-karat {s}. (+12)'],
+  cupid: ['{a} shot {b} and {c}. They are now engaged. They are three.',
+    '{a} fired arrows at {b} and {c}. They refuse to be separated and are sharing a single raisin.'],
+  cupidOne: ['{a} shot {b}, who is now deeply in love with a beanbag.'],
+  cupidNone: ['{a} shot the ceiling fan. The ceiling fan is in love. It will not be elaborating.'],
+  dionysus: ['{a} turned the water table into "grape juice". There is a conga line. Nap time is over.',
+    '{a} started a rave. Fun: maximum. Sleep: a distant memory.',
+    '{a} declared a festival. The toddlers are chanting. Nobody knows the words, including the toddlers.'],
+  fenrir: ['{a} ate the snack table. Not the snacks. The table.',
+    "{a} devoured lunch, the lunchboxes, and one lunch lady's sense of safety.",
+    '{a} has eaten everything in the snack corner and is now eyeing the sun.'],
+  pandora: ['{a} opened The Box. Out came {p} and {q}. Hope is still in there, allegedly.',
+    '{a} was told not to open The Box. Anyway: {p}. Also {q}.'],
+  acc: ['{a} did not make it to the potty. A puddle has entered the chat. Tap it to mop.',
+    '{a} had an accident and is blaming {b}. Tap the puddle to mop.',
+    'Puddle, courtesy of {a}, who looks relieved. You do not. Tap to mop.'],
+};
+const REV = { // pickup-time reviews, chosen by what happened to the kid that day
+  stone: ['Came home as a statue. Quietest evening in four thousand years. Still docking a star.',
+    'Returned to me petrified. We have put the child in the garden until it wears off.'],
+  zap: ["My child's hair is now vertical and picks up radio.", 'Came home slightly smoking and says it was "awesome". I am less sure.'],
+  love: ['I am informed my child is engaged. My child is three. The fiancé is a beanbag.',
+    'Will not eat. "In love". Please keep Cupid in a separate room. Or dimension.'],
+  void: ['Will not stop drawing spirals and whispering "it waits". WHAT are you teaching them.',
+    'Came home having "seen beyond the veil". Refused dinner. Is that normal?'],
+  party: ['Came home with glitter, a tambourine and no shoes. Whose tambourine is this.', 'Why does my toddler know how to conga.'],
+  acc: ["You sent my child home in someone else's toga.", 'Third pair of pants today. We are a pantheon, not a laundromat.'],
+  melt2: ['I was promised "minimal smiting". This was not minimal.', 'The note says "had a big feelings day". The crater says more.'],
+  melt1: ['Only one tantrum. For this family that is a personal best.', 'A small smiting. We appreciate your honesty.'],
+  perfect: ['Came home tired, fed and not on fire. Unprecedented.', 'No incidents?? Who are you. WHAT are you.', 'There was a nap. An actual nap. I wept.'],
+};
+const ITEMS = [
+  { id: 's_food', slot: 'food', cost: 30, name: 'Second Snack Table', desc: 'A pallet of ambrosia from the cash-and-carry. +1 snack seat.' },
+  { id: 's_nap', slot: 'nap', cost: 30, name: 'Bunk Mat', desc: 'A nap mat on top of a nap mat. Olympus-approved. +1 nap spot.' },
+  { id: 's_potty', slot: 'potty', cost: 30, name: 'Emergency Potty', desc: 'It is a bucket. A blessed bucket. +1 potty.' },
+  { id: 's_fun', slot: 'fun', cost: 30, name: 'Bigger Sandbox', desc: 'Sand imported from a desert with a suspicious number of sphinxes. +1 play spot.' },
+  { id: 's_out', slot: 'out', cost: 35, name: 'Second Naughty Rug', desc: 'For when two gods need to think about what they did. +1 time-out.' },
+  { id: 'gary', cost: 60, name: 'Gary', desc: 'A minotaur with a hospitality degree. Every few seconds he walks one needy kid to the right corner. Cannot be lied to. Cannot read.' },
+  { id: 'roomba', cost: 35, name: 'Blessed Roomba', desc: 'Mops puddles on its own. It has seen things.' },
+  { id: 'waiver', cost: 45, name: 'Liability Waivers', desc: 'Parents sign in blood (theirs, for once). All chaos gains −25%.' },
+  { id: 'whale', cost: 35, name: 'Whale Sounds CD', desc: "The whale is Poseidon's uncle. He is a professional. Chaos fades twice as fast." },
+  { id: 'decaf', cost: 50, name: 'Decaf Nectar', desc: 'Tastes the same. Do not tell them. All needs drain 15% slower.' },
+  { id: 'deluxe', cost: 25, name: 'Deluxe Time-Out', desc: 'Now with a tiny boulder to push uphill. Tantrums end three times faster.' },
+  { id: 'curtains', cost: 25, name: 'Blackout Curtains', desc: 'Woven from actual night (Nyx had leftovers). Naps are 50% faster.' },
+  { id: 'sticker', cost: 40, name: 'Sticker Chart', desc: 'Stickers: the only currency the gods respect. +25% tuition.' },
+];
+const dip = (g, n, by) => { for (const k of g.kids) k.need[n] = Math.max(8, k.need[n] - by); };
+const EVENTS = [ // one surprise per day from Tuesday on
+  { name: 'INSPECTION', text: 'INSPECTION: Hera from Olympus Health & Safety is "just observing". Chaos counts double.', run(g) { g.inspect = 14; } },
+  { name: 'BAKLAVA', text: 'Grandma Gaia dropped off baklava. Everyone is full. Everyone is vibrating. Nobody will nap.', run(g) { for (const k of g.kids) k.need.food = 100; dip(g, 'nap', 25); } },
+  { name: 'FIRE DRILL', text: 'FIRE DRILL. Everyone out of everything. Hades, please stop helping.', run(g) { for (const k of g.kids) if (k.at && k.at !== 'out') leave(g, k); } },
+  { name: 'ECLIPSE', text: 'Solar eclipse. (Fenrir says it was not him.) Everyone is suddenly very sleepy.', run(g) { dip(g, 'nap', 30); } },
+  { name: 'HERACLES', text: 'Heracles is using the potty. He says it is his thirteenth labour. Potty closed.', run(g) { block(g, 'potty', 10, 'HERACLES'); } },
+  { name: 'PICTURE DAY', text: 'PICTURE DAY. Everyone must sit still and smile. Fun is plummeting.', run(g) { dip(g, 'fun', 30); } },
+];
+
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pick = (g, a) => a[Math.floor(g.rnd() * a.length)];
+function say(g, s, o) { g.log.push(o ? s.replace(/\{(\w+)\}/g, (_, k) => o[k]) : s); }
+const tell = (g, k, key, o) => { if (!g.quiet) say(g, pick(g, L[key]), { a: k.name, ...o }); };
+const float = (g, k, s) => g.fx.push({ k: 'float', x: k.x, y: k.y - 34, s });
+const dayName = d => (d > 5 ? 'WK' + Math.ceil(d / 5) + ' ' : '') + ['MON', 'TUE', 'WED', 'THU', 'FRI'][(d - 1) % 5];
+
+function newGame(seed) {
+  const g = { rnd: rng(seed), day: 0, t: 0, dayLen: 80, chaos: 0, coins: 0, stars: 0, kids: [], puddles: [], ghosts: [], blocked: {},
+    slots: { food: 2, nap: 2, potty: 2, fun: 2, out: 1 }, items: {}, log: [], fx: [], lie: 0, inspect: 0, gary: 0, quiet: 0, mult: 1,
+    stats: { melt: 0, acc: 0, zap: 0, stone: 0 }, phase: 'roster', event: null, eventAt: 0, report: null, shop: [], offer: null };
+  const pool = GODS.map(x => x.id);
+  for (let i = 0; i < 3; i++) enroll(g, pool.splice(Math.floor(g.rnd() * pool.length), 1)[0]);
+  return g;
+}
+function enroll(g, id) {
+  const god = GODS.find(x => x.id === id);
+  const k = { god, id, name: god.name, x: 180, y: 260, tx: 180, ty: 260, wait: 0, need: {}, rate: {}, at: null, slot: 0,
+    cry: 0, stun: 0, stunKind: '', outT: 0, outMax: 1, held: false, fake: null, day: { melt: 0, acc: 0, tags: {} } };
+  for (const n of NEEDS) { k.need[n] = 100; k.rate[n] = BASE[n] * (.85 + .3 * g.rnd()) * ((god.decay || {})[n] || 1); }
+  g.kids.push(k); return k;
+}
+function startDay(g) {
+  g.day++; g.t = 0; g.phase = 'play'; g.puddles = []; g.ghosts = []; g.blocked = {}; g.lie = 0; g.inspect = 0; g.gary = 3;
+  g.mult = (1 + .05 * (g.day - 1) + .08 * Math.max(0, g.day - 5)) * (g.items.decaf ? .85 : 1);
+  g.event = g.day > 1 ? pick(g, EVENTS) : null; g.eventAt = 18 + g.rnd() * 40;
+  for (const k of g.kids) {
+    k.at = null; k.cry = 0; k.stun = 0; k.stunKind = ''; k.held = false; k.fake = null; k.day = { melt: 0, acc: 0, tags: {} };
+    for (const n of NEEDS) k.need[n] = 55 + 45 * g.rnd();
+    k.x = k.tx = FLOOR.x0 + g.rnd() * (FLOOR.x1 - FLOOR.x0); k.y = k.ty = FLOOR.y0 + g.rnd() * (FLOOR.y1 - FLOOR.y0); k.wait = g.rnd() * 2;
+  }
+}
+
+// --- stations ---
+function freeSlot(g, sid) {
+  const used = new Set();
+  for (const k of g.kids) if (k.at === sid) used.add(k.slot);
+  for (const q of g.ghosts) if (q.sid === sid) used.add(q.slot);
+  for (let i = 0; i < g.slots[sid]; i++) if (!used.has(i)) return i;
+  return -1;
+}
+function slotPos(g, sid, i) { const s = ST[sid]; return { x: s.x + s.w * (i + .5) / g.slots[sid], y: s.y + s.h * .62 }; }
+function leave(g, k) { // step off a station, back onto the floor
+  if (!k.at) return;
+  k.at = null;
+  k.x = Math.max(FLOOR.x0, Math.min(FLOOR.x1, k.x + (g.rnd() - .5) * 30));
+  k.y = k.y < FLOOR.y0 ? FLOOR.y0 + g.rnd() * 40 : k.y > FLOOR.y1 ? FLOOR.y1 - g.rnd() * 40 : k.y + 58;
+  k.tx = k.x; k.ty = k.y; k.wait = .8;
+}
+function block(g, sid, t, why) { g.blocked[sid] = { t, max: t, why }; g.ghosts = g.ghosts.filter(q => q.sid !== sid); for (const q of g.kids) if (q.at === sid) leave(g, q); }
+function drop(g, k, sid) { // the player (or Gary) puts a kid on a station; returns 'ok' or why not
+  if (k.stun > 0) return 'stuck';
+  if (sid === 'out') { if (k.cry <= 0 && k.id !== 'hades') return 'innocent'; }
+  else if (k.cry > 0) return 'crying';
+  else if (g.blocked[sid]) return 'closed';
+  else if (k.need[sid] >= 92) return 'nope';
+  const i = freeSlot(g, sid);
+  if (i < 0) return 'full';
+  k.at = sid; k.slot = i; k.outT = k.outMax = g.items.deluxe ? .7 : 2.2;
+  const p = slotPos(g, sid, i); k.x = p.x; k.y = p.y;
+  return 'ok';
+}
+function tapAt(g, x, y) { // tapping the floor: shoo a skeleton or mop a puddle
+  for (const q of g.ghosts) { const p = slotPos(g, q.sid, q.slot); if (Math.hypot(p.x - x, p.y - y) < 30) { g.ghosts.splice(g.ghosts.indexOf(q), 1); return 'shoo'; } }
+  for (const p of g.puddles) if (Math.hypot(p.x - x, p.y - y) < p.r + 8) { if ((p.r -= 24) < 16) g.puddles.splice(g.puddles.indexOf(p), 1); return 'mop'; }
+  return '';
+}
+
+// --- needs, tantrums, powers ---
+function urgent(k) { let b = null; for (const n of NEEDS) if (k.need[n] < 40 && (!b || k.need[n] < k.need[b])) b = n; return b; }
+function shown(g, k) { return k.cry > 0 ? 'out' : g.lie > 0 && k.fake ? k.fake : urgent(k); } // what the thought bubble says
+function chaos(g, n) { g.chaos += n * (g.inspect > 0 ? 2 : 1) * (g.items.waiver ? .75 : 1); }
+const wet = (g, k) => !k.at && g.puddles.some(p => Math.hypot(p.x - k.x, p.y - k.y) < p.r);
+const others = (g, k) => g.kids.filter(q => q !== k && q.stunKind !== 'stone');
+function nearest(k, list) { let b = null, bd = 1e9; for (const q of list) { const d = Math.hypot(q.x - k.x, q.y - k.y); if (d < bd) { bd = d; b = q; } } return b; }
+function hit(g, q, tag) { q.day.tags[tag] = 1; chaos(g, 1); }
+function stun(g, q, t, kind) { if (q.at) leave(g, q); q.stun = t; q.stunKind = kind; }
+function puddle(g, k, r, life) { g.puddles.push({ x: k.x, y: Math.max(FLOOR.y0, Math.min(FLOOR.y1, k.y)), r, life }); }
+
+function accident(g, k) {
+  k.need.potty = 70; k.day.acc++; g.stats.acc++; chaos(g, 5);
+  if (k.at) leave(g, k);
+  puddle(g, k, 28, 14);
+  const o = g.kids.filter(q => q !== k);
+  say(g, pick(g, L.acc), { a: k.name, b: o.length ? pick(g, o).name : 'you' });
+  g.fx.push({ k: 'snd', n: 'acc' }); float(g, k, 'oops');
+}
+function meltdown(g, k, n) {
+  k.need[n] = 45; k.cry = 8; k.day.melt++; g.stats.melt++; chaos(g, 8);
+  if (k.at) leave(g, k);
+  g.fx.push({ k: 'melt', x: k.x, y: k.y - 34, s: k.god.power + '!' });
+  POW[k.id](g, k);
+}
+const POW = {
+  zeus(g, k) {
+    const o = others(g, k), n = nearest(k, o), t = new Set(n ? [n] : []);
+    let chain = 0;
+    for (const q of o) if (wet(g, q) && !t.has(q)) { t.add(q); chain++; }
+    for (const q of t) { if (q.at) leave(g, q); q.need.nap = Math.max(5, q.need.nap - 30); hit(g, q, 'zap'); g.stats.zap++; g.fx.push({ k: 'bolt', x1: k.x, y1: k.y, x2: q.x, y2: q.y }); }
+    tell(g, k, chain ? 'zeusWet' : n ? 'zeus' : 'zeusNone', { b: n && n.name, n: t.size });
+  },
+  poseidon(g, k) { puddle(g, k, 70, 18); block(g, 'potty', 7, 'FLOODED'); tell(g, k, 'poseidon'); },
+  thor(g, k) { for (const q of g.kids) if (q !== k && q.at && q.at !== 'out') leave(g, q); g.fx.push({ k: 'shake' }); tell(g, k, 'thor'); },
+  medusa(g, k) {
+    const n = nearest(k, others(g, k).filter(q => q.stun <= 0));
+    if (n) { stun(g, n, 8, 'stone'); hit(g, n, 'stone'); g.stats.stone++; float(g, n, 'STONE'); }
+    tell(g, k, n ? 'medusa' : 'medusaNone', { b: n && n.name });
+  },
+  loki(g, k) { g.lie = 9; for (const q of g.kids) { const u = urgent(q); q.fake = pick(g, NEEDS.filter(n => n !== u)); } tell(g, k, 'loki'); },
+  cthulhu(g, k) {
+    let n = 0;
+    for (const q of others(g, k)) if (Math.hypot(q.x - k.x, q.y - k.y) < 140) { q.need.fun = Math.max(4, q.need.fun - 45); hit(g, q, 'void'); n++; }
+    tell(g, k, n ? 'cthulhu' : 'cthulhuNone', { n });
+  },
+  hades(g, k) {
+    for (let i = 0; i < 2; i++) { const s = NEEDS.filter(s => freeSlot(g, s) >= 0); if (s.length) { const sid = pick(g, s); g.ghosts.push({ sid, slot: freeSlot(g, sid), life: 10 }); } }
+    tell(g, k, 'hades');
+  },
+  midas(g, k) {
+    const sid = nearest(k, NEEDS.map(s => ({ s, x: ST[s].x + ST[s].w / 2, y: ST[s].y + ST[s].h / 2 }))).s;
+    block(g, sid, 9, 'GOLD'); g.coins += 12; g.fx.push({ k: 'snd', n: 'coin' }); tell(g, k, 'midas', { s: ST[sid].noun });
+  },
+  cupid(g, k) {
+    const c = others(g, k).filter(q => q.stun <= 0 && q.cry <= 0), b = c.length ? c.splice(Math.floor(g.rnd() * c.length), 1)[0] : null, d = c.length ? pick(g, c) : null;
+    for (const q of [b, d]) if (q) { stun(g, q, 7, 'love'); hit(g, q, 'love'); q.wait = 0; }
+    if (b && d) { const mx = (b.x + d.x) / 2, my = Math.max(FLOOR.y0, Math.min(FLOOR.y1, (b.y + d.y) / 2)); b.tx = mx - 15; d.tx = mx + 15; b.ty = d.ty = my; }
+    tell(g, k, d ? 'cupid' : b ? 'cupidOne' : 'cupidNone', { b: b && b.name, c: d && d.name });
+  },
+  dionysus(g, k) {
+    for (const q of others(g, k)) { if (q.at && q.at !== 'out') leave(g, q); q.need.fun = 100; q.need.nap = Math.max(5, q.need.nap - 20); hit(g, q, 'party'); }
+    float(g, k, 'CONGA!'); tell(g, k, 'dionysus');
+  },
+  fenrir(g, k) { block(g, 'food', 10, 'EATEN'); k.need.food = 100; tell(g, k, 'fenrir'); },
+  pandora(g, k) {
+    const ids = Object.keys(POW).filter(i => i !== 'pandora'), a = ids.splice(Math.floor(g.rnd() * ids.length), 1)[0], b = pick(g, ids);
+    g.quiet++; POW[a](g, k); POW[b](g, k); g.quiet--;
+    const nm = i => GODS.find(x => x.id === i).power;
+    tell(g, k, 'pandora', { p: nm(a), q: nm(b) });
+  },
+};
+function garyAct(g) { // Gary handles one kid: tantrums first, then whoever is most desperate
+  const c = g.kids.filter(k => !k.at && !k.held && k.stun <= 0);
+  let k = freeSlot(g, 'out') >= 0 ? c.find(k => k.cry > 0) : null, sid = 'out';
+  if (!k) { let low = 40; for (const q of c) { const n = urgent(q); if (n && q.cry <= 0 && q.need[n] < low && !g.blocked[n] && freeSlot(g, n) >= 0) { low = q.need[n]; k = q; sid = n; } } }
+  if (k && drop(g, k, sid) === 'ok') float(g, k, 'Gary!');
+}
+
+function step(g, dt) {
+  if (g.phase !== 'play') return;
+  g.t += dt; g.lie = Math.max(0, g.lie - dt); g.inspect = Math.max(0, g.inspect - dt);
+  for (const s in g.blocked) if ((g.blocked[s].t -= dt) <= 0) delete g.blocked[s];
+  g.ghosts = g.ghosts.filter(q => (q.life -= dt) > 0);
+  g.puddles = g.puddles.filter(p => (p.life -= dt * (g.items.roomba ? 4 : 1)) > 0);
+  if (g.event && g.t >= g.eventAt) { const e = g.event; g.event = null; say(g, e.text); g.fx.push({ k: 'banner', s: e.name }); e.run(g); }
+  let crying = 0;
+  for (const k of g.kids) {
+    if (k.stun > 0 && (k.stun -= dt) <= 0) k.stunKind = '';
+    if (k.stunKind === 'stone') continue; // statues want nothing
+    if (k.cry > 0) { // needs wait while the tantrum runs: time-out ends it early, otherwise it burns out
+      if (k.at === 'out') { if ((k.outT -= dt) <= 0) { k.cry = 0; leave(g, k); } }
+      else { k.cry -= dt; crying++; }
+    } else {
+      const w = wet(g, k);
+      for (const n of NEEDS) {
+        if (k.at === n || (k.at === 'out' && n === 'fun')) {
+          k.need[n] += 10 * (n === 'nap' && g.items.curtains ? 1.5 : 1) * dt;
+          if (k.need[n] >= 100) { k.need[n] = 100; leave(g, k); }
+        } else k.need[n] -= k.rate[n] * g.mult * (w && n === 'potty' ? 2.5 : 1) * dt; // the sound of running water
+      }
+      const z = NEEDS.find(n => k.need[n] <= 0);
+      if (z === 'potty' && k.id !== 'poseidon') accident(g, k); else if (z) meltdown(g, k, z);
+    }
+    if (!k.at && !k.held && (k.stun <= 0 || k.stunKind === 'love')) { // wander; tantrums run
+      if (k.wait > 0) k.wait -= dt;
+      else {
+        const dx = k.tx - k.x, dy = k.ty - k.y, d = Math.hypot(dx, dy), v = (k.cry > 0 ? 70 : 28) * dt;
+        if (d > v) { k.x += dx / d * v; k.y += dy / d * v; }
+        else if (k.stun > 0) k.wait = k.stun;
+        else { k.wait = k.cry > 0 ? 0 : .5 + g.rnd() * 2.5; k.tx = FLOOR.x0 + g.rnd() * (FLOOR.x1 - FLOOR.x0); k.ty = FLOOR.y0 + g.rnd() * (FLOOR.y1 - FLOOR.y0); }
+      }
+    }
+  }
+  if (crying) chaos(g, 2 * crying * dt); else g.chaos = Math.max(0, g.chaos - (g.items.whale ? 1.6 : .8) * dt);
+  if (g.items.gary && (g.gary -= dt) <= 0) { g.gary = 4; garyAct(g); }
+  if (g.chaos >= 100) { g.chaos = 100; g.phase = 'over'; return; }
+  if (g.t >= g.dayLen) endDay(g);
+}
+
+// --- between days ---
+function endDay(g) {
+  g.phase = 'report';
+  let total = 0; const rows = [];
+  for (const k of g.kids) {
+    const d = k.day, v = Object.keys(d.tags), stars = Math.max(1, 5 - 2 * d.melt - d.acc - Math.min(2, v.length));
+    const key = v.length ? pick(g, v) : d.melt > 1 ? 'melt2' : d.acc ? 'acc' : d.melt ? 'melt1' : 'perfect';
+    const fresh = REV[key].filter(t => !rows.some(r => r.text === t));
+    rows.push({ id: k.id, name: k.name, stars, text: pick(g, fresh.length ? fresh : REV[key]), sig: k.god.parent });
+    total += stars * 4; g.stars += stars;
+  }
+  if (g.items.sticker) total = Math.round(total * 1.25);
+  g.coins += total; g.report = { rows, total }; g.chaos *= .5;
+  const draw = (a, n) => { a = a.slice(); const o = []; while (a.length && o.length < n) o.push(a.splice(Math.floor(g.rnd() * a.length), 1)[0]); return o; };
+  g.shop = draw(ITEMS.filter(i => !g.items[i.id]), 3);
+  g.offer = g.kids.length < 8 ? draw(GODS.filter(x => !g.kids.some(k => k.id === x.id)), 2) : null;
+}
+function buy(g, id) {
+  const it = ITEMS.find(i => i.id === id);
+  if (!it || g.items[id] || g.coins < it.cost) return false;
+  g.coins -= it.cost; g.items[id] = 1; if (it.slot) g.slots[it.slot]++;
+  return true;
+}
+//</SIM>
+
+// ================= everything below is drawing, sound and touch =================
+const $ = s => document.querySelector(s), INK = '#2b2140', FONT = 'ui-rounded,"SF Pro Rounded","Nunito","Trebuchet MS",system-ui,sans-serif';
+const cv = $('#c'), ctx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let g = null, held = null, moved = false, hx = 0, hy = 0, scale = 1, fxs = [], shake = 0, flash = 0, banner = null, last = 0, logSeen = -1, now = 0;
+let muted = store.get('deitycare.mute') === '1', ac = null;
+
+// --- sound: a handful of synth blips, no assets ---
+function audio() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); }
+function tone(f, d, type = 'square', to = f, v = .07, at = 0) {
+  if (!ac || muted) return;
+  try {
+    const t = ac.currentTime + at, o = ac.createOscillator(), a = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d);
+    a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(a); a.connect(ac.destination); o.start(t); o.stop(t + d + .02);
+  } catch (e) {}
+}
+const SND = {
+  pop: () => tone(520, .08, 'sine', 800), no: () => tone(170, .12, 'square', 110, .05), melt: () => tone(760, .5, 'sawtooth', 190),
+  zap: () => tone(1500, .16, 'square', 90, .05), coin: () => { tone(880, .07, 'sine'); tone(1320, .14, 'sine', 1320, .07, .07); },
+  acc: () => tone(320, .25, 'sine', 120), bell: () => { tone(660, .2, 'triangle'); tone(880, .35, 'triangle', 880, .07, .18); },
+  over: () => tone(220, 1.2, 'sawtooth', 40, .09),
+};
+const snd = n => SND[n] && SND[n]();
+
+// --- drawing helpers ---
+function poly(c, pts, fill) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); }
+function dot(c, x, y, r, fill, line) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill(); if (line) c.stroke(); }
+function heart(c, x, y, s) { c.beginPath(); c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.5, y - s * .2, x - s * .6, y - s * 1.2, x, y - s * .3); c.bezierCurveTo(x + s * .6, y - s * 1.2, x + s * 1.5, y - s * .2, x, y + s); c.fillStyle = '#ec4899'; c.fill(); }
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function label(c, s, x, y, size, col, edge = '#fff7e6') { c.font = `900 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 4; c.strokeStyle = edge; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); }
+function icon(c, n, x, y, s) {
+  if (n === 'food') { dot(c, x, y, s, '#c98a4b'); for (const [a, b] of [[-.4, -.3], [.35, -.1], [-.05, .45]]) dot(c, x + a * s, y + b * s, s * .17, '#5b3716'); }
+  else if (n === 'potty') { c.beginPath(); c.moveTo(x, y - s * 1.15); c.quadraticCurveTo(x + s * 1.3, y + s * .6, x, y + s); c.quadraticCurveTo(x - s * 1.3, y + s * .6, x, y - s * 1.15); c.fillStyle = '#0ea5e9'; c.fill(); }
+  else if (n === 'fun') { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? s * .5 : s * 1.15; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fillStyle = '#16a34a'; c.fill(); }
+  else { c.font = `900 ${s * 2.2}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = n === 'nap' ? '#7c3aed' : '#dc2626'; c.fillText(n === 'nap' ? 'Z' : '!', x, y + s * .1); }
+}
+// each god is the same blob plus one prop, so twelve of them cost very little
+const BACK = {
+  cupid(c) { c.fillStyle = '#fff'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 19, -3, 8, 12, s * .4, 0, 7); c.fill(); c.stroke(); } },
+  cthulhu(c) { for (const s of [-1, 1]) poly(c, [[s * 12, -6], [s * 30, -17], [s * 26, 3]], '#52796f'); },
+  fenrir(c) { for (const s of [-1, 1]) poly(c, [[s * 5, -13], [s * 14, -30], [s * 17, -8]], '#94a3b8'); },
+};
+const FRONT = {
+  zeus(c) { for (const x of [-9, 9, 0]) dot(c, x, x ? -14 : -18, 6.5, '#fff', 1); poly(c, [[16, -18], [24, -18], [20, -9], [26, -9], [14, 6], [17, -4], [12, -4]], '#fde047'); },
+  poseidon(c) { c.strokeStyle = '#ca8a04'; c.lineWidth = 3; c.beginPath(); c.moveTo(22, 13); c.lineTo(22, -27); c.moveTo(15, -27); c.lineTo(15, -17); c.lineTo(29, -17); c.lineTo(29, -27); c.stroke(); },
+  thor(c) { c.beginPath(); c.arc(0, -5, 16.5, Math.PI * 1.1, Math.PI * 1.9); c.closePath(); c.fillStyle = '#cbd5e1'; c.fill(); c.stroke(); for (const s of [-1, 1]) poly(c, [[s * 12, -14], [s * 23, -24], [s * 17, -9]], '#fff'); c.fillStyle = '#92400e'; c.fillRect(20, -2, 3.5, 15); poly(c, [[14, -11], [29, -11], [29, -2], [14, -2]], '#94a3b8'); },
+  medusa(c, t) { c.strokeStyle = '#15803d'; c.lineWidth = 3.5; for (let i = -2; i <= 2; i++) { const a = -Math.PI / 2 + i * .5, w = Math.sin(t * 4 + i) * 6, x = Math.cos(a) * 31 + w, y = Math.sin(a) * 31; c.beginPath(); c.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); c.quadraticCurveTo(Math.cos(a) * 24 - w, Math.sin(a) * 24, x, y); c.stroke(); dot(c, x, y, 3, '#15803d'); } },
+  loki(c) { c.strokeStyle = '#eab308'; c.lineWidth = 5; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 9, -14); c.quadraticCurveTo(s * 25, -19, s * 15, -36); c.stroke(); } },
+  cthulhu(c, t) { c.strokeStyle = '#354f52'; c.lineWidth = 3.5; for (let i = -1.5; i <= 1.5; i++) { const x = i * 5; c.beginPath(); c.moveTo(x, 6); c.quadraticCurveTo(x + Math.sin(t * 3 + i) * 5, 15, x + Math.sin(t * 3 + i + 1) * 4, 23); c.stroke(); } },
+  hades(c) { poly(c, [[-12, -11], [-9, -27], [-3, -19], [1, -35], [6, -19], [11, -27], [12, -11]], '#60a5fa'); },
+  midas(c) { poly(c, [[-11, -13], [-11, -27], [-5, -20], [0, -31], [5, -20], [11, -27], [11, -13]], '#f59e0b'); },
+  cupid(c) { heart(c, 0, -24, 6); },
+  dionysus(c) { for (let a = -160; a <= -20; a += 28) dot(c, Math.cos(a * Math.PI / 180) * 17, Math.sin(a * Math.PI / 180) * 17, 4.5, '#22c55e', 1); for (const [x, y] of [[14, -13], [18, -8], [13, -6]]) dot(c, x, y, 3.3, '#7e22ce'); },
+  fenrir(c) { for (const s of [-1, 1]) poly(c, [[s * 3, 7], [s * 7, 7], [s * 5, 12]], '#fff'); },
+  pandora(c) { poly(c, [[-10, -35], [10, -35], [10, -19], [-10, -19]], '#92400e'); c.font = `900 13px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('?', 0, -26); },
+};
+function drawKid(c, k, t, named) { // drawn around 0,0
+  const stone = k.stunKind === 'stone', id = k.id, sad = !k.at && NEEDS.some(n => k.need[n] < 20);
+  const prop = f => { if (f[id]) { c.save(); if (stone) c.globalAlpha = .45; f[id](c, t); c.restore(); } };
+  c.lineWidth = 2.5; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round';
+  prop(BACK);
+  dot(c, 0, 0, 17, stone ? '#b9b9b9' : k.god.col, 1);
+  prop(FRONT);
+  c.strokeStyle = INK; c.lineWidth = 2.2;
+  if (k.cry > 0) { // wailing
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 9, -7); c.lineTo(s * 4, -4); c.lineTo(s * 9, -1); c.stroke(); dot(c, s * 11, 2 + (t * 40 + s * 5 + 20) % 14, 2.2, '#38bdf8'); }
+    c.beginPath(); c.ellipse(0, 7, 5, 6, 0, 0, 7); c.fillStyle = INK; c.fill();
+  } else {
+    for (const s of [-1, 1]) {
+      if (k.stunKind === 'love') heart(c, s * 6, -4, 3.4);
+      else if (k.at) { c.beginPath(); c.arc(s * 6, -2, 3.2, Math.PI, 2 * Math.PI); c.stroke(); } // content, eyes shut
+      else dot(c, s * 6, -3, 2.6, INK);
+    }
+    if (id !== 'cthulhu') { c.beginPath(); if (sad || stone) c.arc(0, 12, 6, Math.PI * 1.2, Math.PI * 1.8); else c.arc(0, 2, 7, Math.PI * .2, Math.PI * .8); c.stroke(); }
+  }
+  if (named) label(c, k.name, 0, 27, 9.5, INK);
+}
+
+function resize() {
+  const r = $('#stage').getBoundingClientRect(), s = Math.min(r.width / W, r.height / H), d = Math.min(3, window.devicePixelRatio || 1);
+  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; cv.width = Math.round(W * s * d); cv.height = Math.round(H * s * d); scale = s * d;
+}
+function draw(dt) {
+  const c = ctx, t = now;
+  c.setTransform(scale, 0, 0, scale, 0, 0); c.fillStyle = '#fbe9c6'; c.fillRect(0, 0, W, H);
+  if (!g || !g.day) return;
+  if (shake > 0) { shake -= dt; c.translate((Math.random() - .5) * 14 * shake, (Math.random() - .5) * 14 * shake); }
+  c.strokeStyle = 'rgba(43,33,64,.06)'; c.lineWidth = 2; for (let y = 150; y < 400; y += 42) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  // stations
+  for (const sid in ST) {
+    const s = ST[sid], b = g.blocked[sid];
+    rr(c, s.x, s.y, s.w, s.h, 14); c.fillStyle = b ? (b.why === 'GOLD' ? '#facc15' : '#a8a29e') : s.col; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    c.font = `900 11px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(s.label, s.x + 10, s.y + 15);
+    icon(c, sid, s.x + s.w - 16, s.y + 15, 6.5);
+    if (b) { label(c, b.why, s.x + s.w / 2, s.y + s.h * .58, 17, INK); c.fillStyle = INK; c.fillRect(s.x + 14, s.y + s.h - 12, (s.w - 28) * b.t / b.max, 4); continue; }
+    c.setLineDash([5, 5]); c.lineWidth = 2; c.strokeStyle = 'rgba(43,33,64,.35)';
+    for (let i = 0; i < g.slots[sid]; i++) { const p = slotPos(g, sid, i); c.beginPath(); c.arc(p.x, p.y, 21, 0, 7); c.stroke(); }
+    c.setLineDash([]);
+  }
+  for (const p of g.puddles) { c.beginPath(); c.ellipse(p.x, p.y, p.r, p.r * .7, 0, 0, 7); c.fillStyle = 'rgba(56,189,248,.5)'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#0ea5e9'; c.stroke(); }
+  for (const q of g.ghosts) { // skeletons hogging a seat
+    const p = slotPos(g, q.sid, q.slot); c.save(); c.translate(p.x, p.y + Math.sin(t * 5 + q.slot) * 2); c.lineWidth = 2.5; c.strokeStyle = INK;
+    dot(c, 0, -2, 15, '#f8fafc', 1); c.fillStyle = '#f8fafc'; c.fillRect(-8, 8, 16, 8); c.strokeRect(-8, 8, 16, 8);
+    for (const x of [-6, 6]) dot(c, x, -3, 4, INK); c.beginPath(); for (const x of [-3, 0, 3]) { c.moveTo(x, 8); c.lineTo(x, 16); } c.lineWidth = 1.5; c.stroke(); c.restore();
+  }
+  // kids, back to front, the one in your hand on top
+  for (const k of g.kids.slice().sort((a, b) => (a === held) - (b === held) || a.y - b.y)) {
+    const up = k === held, bob = k.at || k.stun > 0 ? 0 : Math.abs(Math.sin(t * (k.cry > 0 ? 14 : 5) + k.x)) * 3;
+    c.save(); c.translate(k.x, k.y);
+    c.beginPath(); c.ellipse(0, up ? 30 : 17, 15, 5, 0, 0, 7); c.fillStyle = 'rgba(43,33,64,.18)'; c.fill();
+    if (k.at) { // ring fills as the need (or the time-out) completes
+      const f = k.cry > 0 ? 1 - k.outT / k.outMax : k.need[k.at === 'out' ? 'fun' : k.at] / 100;
+      c.lineWidth = 5; c.strokeStyle = 'rgba(43,33,64,.15)'; c.beginPath(); c.arc(0, 0, 22, 0, 7); c.stroke();
+      c.strokeStyle = INK; c.beginPath(); c.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + Math.max(0, f) * 2 * Math.PI); c.stroke();
+    }
+    c.translate(0, -bob); if (up) c.scale(1.18, 1.18);
+    drawKid(c, k, t, true);
+    if (k.stunKind === 'love') heart(c, Math.sin(t * 3) * 6, -30 - (t * 12 % 10), 5);
+    const n = k.stunKind === 'stone' || k.at ? null : shown(g, k);
+    if (n) { // thought bubble: what they want, and how badly
+      const u = n === 'out' ? 1 : g.lie > 0 ? .5 : Math.max(0, 1 - k.need[n] / 40), r = 13 + 4 * u, j = u > .5 && !calm ? Math.sin(t * 30) * 2.5 * u : 0;
+      c.translate(j, -50 - r * .4); c.lineWidth = 3; c.strokeStyle = u > .5 ? '#dc2626' : INK;
+      poly(c, [[-5, r - 3], [5, r - 3], [0, r + 7]], '#fff'); dot(c, 0, 0, r, '#fff', 1); dot(c, 0, r - 2.5, 4.5, '#fff');
+      icon(c, n, 0, 0, r * .52);
+    }
+    c.restore();
+  }
+  // effects
+  fxs = fxs.filter(f => (f.life -= dt) > 0);
+  for (const f of fxs) {
+    if (f.k === 'bolt') { for (const [w, col] of [[6, '#fde047'], [2, '#fff']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); f.pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); } }
+    else { f.y -= 24 * dt; c.globalAlpha = Math.min(1, f.life * 2.5); const z = f.big ? 16 : 12; c.font = `900 ${z}px ${FONT}`; const hw = c.measureText(f.s).width / 2 + 6; label(c, f.s, Math.max(hw, Math.min(W - hw, f.x)), f.y, z, f.big ? '#dc2626' : INK); c.globalAlpha = 1; }
+  }
+  const tags = [g.inspect > 0 && 'HERA IS WATCHING ×2', g.lie > 0 && 'OPPOSITE DAY'].filter(Boolean).join(' · ');
+  if (tags) { c.font = `900 10px ${FONT}`; const w = c.measureText(tags).width + 18; rr(c, W / 2 - w / 2, 110, w, 18, 9); c.fillStyle = INK; c.fill(); c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tags, W / 2, 119.5); }
+  if (banner && (banner.life -= dt) > 0) { c.globalAlpha = Math.min(1, banner.life * 2); c.fillStyle = INK; c.fillRect(0, 142, W, 50); label(c, banner.s, W / 2, 168, 24, '#ffd23f', INK); c.globalAlpha = 1; }
+  if (flash > 0) { flash -= dt; if (!calm) { c.fillStyle = `rgba(255,255,255,${flash * 4})`; c.fillRect(0, 0, W, H); } }
+}
+
+// --- sim -> screen ---
+function pop(x, y, s, big) { fxs.push({ k: 'float', x, y, s, big, life: big ? 1.3 : .9 }); }
+function drain() { // turn what the sim reported into sights and sounds
+  for (const f of g.fx) {
+    if (f.k === 'bolt') { const pts = []; for (let i = 0; i <= 6; i++) pts.push([f.x1 + (f.x2 - f.x1) * i / 6 + (i % 6 ? (Math.random() - .5) * 26 : 0), f.y1 + (f.y2 - f.y1) * i / 6 + (i % 6 ? (Math.random() - .5) * 26 : 0)]); fxs.push({ k: 'bolt', pts, life: .35 }); flash = .2; snd('zap'); }
+    else if (f.k === 'shake') { if (!calm) shake = .6; }
+    else if (f.k === 'float') pop(f.x, f.y, f.s);
+    else if (f.k === 'melt') { pop(f.x, f.y, f.s, true); snd('melt'); if (navigator.vibrate) navigator.vibrate(40); }
+    else if (f.k === 'banner') { banner = { s: f.s, life: 2.4 }; snd('bell'); }
+    else if (f.k === 'snd') snd(f.n);
+  }
+  g.fx.length = 0;
+}
+function hud() {
+  const h = 9 + 8 * Math.min(1, g.t / g.dayLen), m = Math.floor(h % 1 * 12) * 5;
+  const clock = `${dayName(Math.max(1, g.day))} ${Math.floor(h)}:${m < 10 ? '0' : ''}${m}`;
+  if ($('#clock').textContent !== clock) $('#clock').textContent = clock;
+  const ch = Math.round(g.chaos);
+  if ($('#meter').getAttribute('aria-valuenow') !== '' + ch) {
+    $('#meter').setAttribute('aria-valuenow', ch); $('#fill').style.width = ch + '%';
+    $('#fill').style.background = ch < 40 ? '#4ade80' : ch < 70 ? '#ffd23f' : '#ff5d8f'; $('#meter').classList.toggle('hot', ch >= 70 && !calm);
+  }
+  if ($('#coins').textContent !== '' + g.coins) $('#coins').textContent = g.coins;
+  if (logSeen !== g.log.length) { logSeen = g.log.length; const p = document.createElement('p'); p.textContent = g.log[logSeen - 1] || ''; $('#ticker').replaceChildren(...[...$('#ticker').children].slice(-1).map(e => (e.className = 'old', e)), p); }
+}
+
+// --- touch: drag kids, tap puddles and skeletons ---
+const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+const WHY = { full: 'FULL!', closed: 'CLOSED', nope: 'not now', crying: 'NO!! (time-out first)', innocent: 'innocent (so far)' };
+function release() { if (held) { held.held = false; held = null; } }
+function settle(k) { k.x = k.tx = Math.max(FLOOR.x0, Math.min(FLOOR.x1, k.x)); k.y = k.ty = Math.max(FLOOR.y0, Math.min(FLOOR.y1, k.y)); k.wait = 1.5; }
+cv.addEventListener('pointerdown', e => {
+  if (!g || g.phase !== 'play' || held) return;
+  audio(); const p = at(e); let b = null, bd = 36;
+  for (const k of g.kids) { const d = Math.hypot(k.x - p.x, k.y - p.y); if (d < bd) { bd = d; b = k; } }
+  if (!b) { const r = tapAt(g, p.x, p.y); if (r) { pop(p.x, p.y - 10, r === 'mop' ? 'mop!' : 'shoo!'); snd('pop'); } return; }
+  if (b.stun > 0) { pop(b.x, b.y - 34, b.stunKind === 'stone' ? 'is a statue' : 'is in love'); snd('no'); return; }
+  held = b; b.held = true; moved = false; hx = p.x; hy = p.y;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+cv.addEventListener('pointermove', e => {
+  if (!held) return; const p = at(e);
+  if (!moved && Math.hypot(p.x - hx, p.y - hy) > 8) { moved = true; held.at = null; }
+  if (moved) { held.x = p.x; held.y = p.y - 24; } // carried a little above the thumb, so you can see who it is
+});
+function up(e) {
+  if (!held) return; const k = held, p = at(e); release();
+  if (!moved) { pop(k.x, k.y - 34, k.god.power); return; } // a tap just reminds you what this one does
+  const sid = Object.keys(ST).find(s => p.x > ST[s].x - 8 && p.x < ST[s].x + ST[s].w + 8 && p.y > ST[s].y - 8 && p.y < ST[s].y + ST[s].h + 8);
+  const r = sid ? drop(g, k, sid) : '';
+  if (r === 'ok') snd('pop'); else { settle(k); if (r) { pop(k.x, k.y - 34, WHY[r] || ''); snd('no'); } }
+}
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+// --- screens ---
+const full = { food: 100, nap: 100, potty: 100, fun: 100 };
+function ov(html) {
+  const o = $('#ov'); o.innerHTML = html; o.classList.toggle('on', !!html); o.scrollTop = 0;
+  o.querySelectorAll('canvas.av').forEach(a => { const c = a.getContext('2d'), god = GODS.find(x => x.id === a.dataset.god); a.width = 128; a.height = 132; c.scale(2, 2); c.translate(32, 40); drawKid(c, { god, id: god.id, need: full, cry: 0, stunKind: '' }, 1); });
+}
+const godCard = (x, tag, attr = '') => `<${tag} class="card" ${attr}><canvas class="av" data-god="${x.id}"></canvas><div><b>${x.name}</b> (${x.age})<small><span class="pow">${x.power}</span> ${x.desc}</small><small class="sig">${x.quirk}</small></div></${tag}>`;
+const best = () => +store.get('deitycare.best') || 0;
+function showTitle() {
+  ov(`<h1 class="logo">DEITY<br>CARE</h1><p class="sub"><b>Little Smiters Daycare</b> · est. the dawn of time</p>
+  <p class="tag">They're omnipotent.<br>They're also three.</p>
+  <div class="card col"><small><b>Drag</b> each kid to the corner in their thought bubble.</small><small><b>Crying?</b> Time-out rug, in the middle.</small>
+  <small><b>Tap</b> puddles and skeletons.</small><small>If <b>CHAOS</b> fills up, the daycare becomes a myth. Survive until Friday.</small></div>
+  <button class="btn" data-act="start">Clock in</button>${best() ? `<p class="sub">Your record: ${best()} day${best() > 1 ? 's' : ''} survived</p>` : ''}`);
+}
+function showRoster() {
+  ov(`<h2>MONDAY ROSTER</h2><p class="sub">Three children. How bad could it be.</p>${g.kids.map(k => godCard(k.god, 'div')).join('')}
+  <p class="sub">The pink label is what happens when they melt down.</p><button class="btn" data-act="open">Open the doors</button>`);
+}
+function showReport() {
+  release(); snd('bell'); store.set('deitycare.best', Math.max(best(), g.day));
+  ov(`<h2>${dayName(g.day)} · PICKUP TIME</h2>${g.day === 5 ? `<div class="card col win"><b>YOU SURVIVED THE WEEK.</b><small>Head office has never had to fill in this form before. You are hereby <b>Employee of the Aeon</b>. There is no prize. There is, however, next week.</small></div>` : ''}
+  ${g.report.rows.map(r => `<div class="card"><canvas class="av" data-god="${r.id}"></canvas><div><b>${r.name}</b> <span class="stars">${'★'.repeat(r.stars)}<i>${'★'.repeat(5 - r.stars)}</i></span><small>“${r.text}”</small><small class="sig">${r.sig}</small></div></div>`).join('')}
+  <p class="sub">Tuition collected: <b>+${g.report.total}</b> coins</p><button class="btn" data-act="shop">Order supplies</button>`);
+}
+function showShop() {
+  ov(`<h2>SUPPLY CATALOGUE</h2><p class="sub">You have <b>${g.coins}</b> coins. Spend them before the children do.</p>
+  ${g.shop.map(i => `<div class="card"><div style="flex:1"><b>${i.name}</b><small>${i.desc}</small></div><button class="btn sm" data-buy="${i.id}" ${g.items[i.id] || g.coins < i.cost ? 'disabled' : ''}>${g.items[i.id] ? 'Yours' : i.cost}</button></div>`).join('')}
+  <button class="btn" data-act="next">${g.day % 5 ? 'Face tomorrow' : 'Volunteer for another week'}</button>`);
+}
+function showEnroll() {
+  ov(`<h2>NEW ENROLMENT</h2><p class="sub">Two families are on the waiting list. You must take one. Olympus insists.</p>${g.offer.map(x => godCard(x, 'button', `data-enroll="${x.id}"`)).join('')}`);
+}
+function showOver() {
+  release(); snd('over'); if (navigator.vibrate) navigator.vibrate([80, 40, 200]);
+  const d = g.day, rank = d > 5 ? 'Demigod of Early Childhood Education' : ['Substitute Teacher (fled before lunch)', 'Probationary Mortal', 'Assistant to the Regional Oracle', 'Certified Titan Wrangler', 'So Close To The Weekend'][d - 1];
+  const how = ['The daycare is now a crater with a very nice sandbox.', 'The building has been reclassified as "a myth".', 'Olympus Health & Safety has sealed the site for ten thousand years.', 'The daycare has ascended. Nobody asked it to.'];
+  ov(`<h1 class="logo sm">TODDLER&shy;GEDDON</h1><p class="sub">${how[Math.floor(Math.random() * how.length)]}</p>
+  <div class="card col"><b>OFFICIAL INCIDENT REPORT</b><small>You lasted until <b>${$('#clock').textContent}</b>.</small>
+  <small>Meltdowns: <b>${g.stats.melt}</b> · Puddles: <b>${g.stats.acc}</b> · Lightning strikes: <b>${g.stats.zap}</b> · Children turned to stone: <b>${g.stats.stone}</b></small>
+  <small>Final straw: “${g.log[g.log.length - 1] || 'Unclear. Everyone is still screaming.'}”</small><small>Rank: <b>${rank}</b></small></div>
+  <button class="btn" data-act="start">Reapply for the job</button>`);
+}
+function begin() { startDay(g); ov(''); banner = { s: dayName(g.day) + (g.day === 1 ? ' · 9:00' : ''), life: 2 }; snd('bell'); if (g.day === 1) say(g, 'Doors open. Drag a kid to the corner that matches their thought bubble.'); }
+$('#ov').addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-buy],[data-enroll]'); if (!b || b.disabled) return;
+  audio(); const d = b.dataset;
+  if (d.buy) { if (buy(g, d.buy)) snd('coin'); showShop(); }
+  else if (d.enroll) { enroll(g, d.enroll); begin(); }
+  else if (d.act === 'start') { g = newGame(Date.now()); logSeen = -1; fxs = []; showRoster(); }
+  else if (d.act === 'open') begin();
+  else if (d.act === 'shop') showShop();
+  else if (d.act === 'next') g.offer ? showEnroll() : begin();
+});
+$('#mute').classList.toggle('off', muted);
+$('#mute').addEventListener('click', () => { muted = !muted; store.set('deitycare.mute', muted ? '1' : '0'); $('#mute').classList.toggle('off', muted); audio(); snd('pop'); });
+
+function frame(ts) {
+  const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; now = ts / 1000;
+  if (g && g.phase === 'play') {
+    step(g, dt);
+    if (held && held.stun > 0) release();
+    drain(); hud();
+    if (g.phase === 'report') showReport(); else if (g.phase === 'over') showOver();
+  }
+  draw(dt); requestAnimationFrame(frame);
+}
+addEventListener('resize', resize); resize(); showTitle(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

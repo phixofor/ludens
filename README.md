@@ -10,6 +10,7 @@ Each game is a single static web page you can open in a browser.
 | [`kretslopp/`](kretslopp) | A little ecosystem game about food, creatures and the seasons. Keep the cycle going as long as you can. |
 | [`ballatro/`](ballatro) | A mobile-friendly mash-up of capsule-ball physics and a joker-card economy. |
 | [`wyrmhole/`](wyrmhole) | A one-thumb arcade roguelike. You are a serpent of starlight: draw a loop, bite your own tail, and everything inside falls out of the sky. |
+| [`deity-care/`](deity-care) | A daycare sim where the toddlers are gods. Drag them to snacks, naps and the potty before someone melts down and smites the nap mats. Survive until Friday. |
 | [`vapourware/`](vapourware) | Demo day for an AI agent that plays twelve classic games, fully autonomously. You are backstage as the cactus, the pipes and the question, making it look good. Three failed demos and the investors leave. |
 
 ## Running a game

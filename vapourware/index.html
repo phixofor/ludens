@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#122738">
+<meta name="description" content="It's demo day. The agent plays twelve classic games, fully autonomously. You are the cactus.">
+<title>VAPOURWARE</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect x='4' y='6' width='40' height='36' rx='8' fill='%23ffc600'/%3E%3Crect x='11' y='18' width='9' height='8' fill='%230d1f2d'/%3E%3Crect x='28' y='18' width='9' height='8' fill='%230d1f2d'/%3E%3Crect x='16' y='32' width='16' height='3' fill='%230d1f2d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#193549;--bar:#122738;--deep:#0d1f2d;--ink:#fff;--dim:#c3d3e0;--yel:#ffc600;--blu:#0088ff;--cy:#9effff;
+  --mono:'Atkinson Hyperlegible Mono',ui-monospace,Menlo,Consolas,monospace;
+  --sans:'Atkinson Hyperlegible Next',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bar);color:var(--ink);font-family:var(--sans);
+  overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{position:fixed;inset:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#probe{position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#mute{position:absolute;top:calc(env(safe-area-inset-top,0px) + 4px);right:6px;width:44px;height:44px;border-radius:50%;
+  border:2px solid var(--line,#1f4662);background:var(--bar);color:var(--ink);font:700 20px var(--mono);z-index:5;padding:0}
+#mute[aria-pressed="true"]{color:var(--dim);text-decoration:line-through}
+.ov{position:absolute;inset:0;display:none;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);background:rgba(13,31,45,.9)}
+.ov.on{display:flex}
+.card{margin:auto;width:100%;max-width:420px;background:var(--bg);border:2px solid var(--blu);border-radius:16px;padding:22px 20px}
+.card h1{font:700 clamp(24px,8.2vw,40px)/1 var(--mono);letter-spacing:.02em;margin:6px 0 14px;color:var(--yel)}
+.card h1 span{color:var(--ink)}
+.card h2{font:700 24px/1.2 var(--mono);margin:4px 0 12px;color:var(--yel)}
+.card p{font-size:17px;line-height:1.45;margin:0 0 12px}
+.prompt{font:400 14px var(--mono)!important;color:var(--cy);margin-bottom:10px!important;word-break:break-word}
+.lede{font-weight:700}
+.fine,.meta{font-size:14px!important;color:var(--dim)}
+.big{font-size:20px!important}.big b{color:var(--yel);font-family:var(--mono)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 12px}
+.btn{flex:1 1 auto;min-height:52px;padding:12px 16px;border-radius:12px;border:2px solid var(--cy);background:transparent;color:var(--ink);font:700 17px var(--mono);cursor:pointer}
+.btn.pri{background:var(--yel);border-color:var(--yel);color:var(--deep)}
+.btn:active,.opt:active{transform:translateY(1px)}
+.btn:focus-visible,.opt:focus-visible,#mute:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.opt{display:block;width:100%;text-align:left;margin:0 0 10px;padding:14px;border-radius:12px;border:2px solid var(--cy);background:var(--bar);color:var(--ink);font-family:var(--sans);cursor:pointer}
+.opt b{display:block;font:700 17px var(--mono);color:var(--yel);margin-bottom:4px}
+.opt span{font-size:16px;line-height:1.4}
+.hero{display:flex;align-items:flex-end;gap:14px}
+.hero svg{width:56px;height:auto;flex:none;margin-bottom:12px}
+.post{background:var(--bar);border-radius:12px;padding:14px;margin:14px 0 4px}
+.post p{font-size:16px}
+.who{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.who svg{width:36px;height:auto;flex:none}
+.who b{display:block;font:700 15px var(--mono)}
+.who span{font-size:13px;color:var(--dim)}
+.tags{color:var(--cy)}
+.likes{font-size:13px!important;color:var(--dim);border-top:1px solid #1f4662;padding-top:8px;margin-bottom:8px!important}
+.cm{background:var(--bg);border-radius:8px;padding:8px 10px;margin:0!important}
+.cm b{font-family:var(--mono);color:var(--yel);margin-right:6px}
+@media (prefers-reduced-motion:reduce){.btn:active,.opt:active{transform:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The demo stage"></canvas>
+<button id="mute" type="button" aria-pressed="false" aria-label="Sound">♪</button>
+<div id="probe"></div>
+<p id="live" class="sr" aria-live="polite"></p>
+
+<section id="title" class="ov on" aria-labelledby="h-title">
+  <div class="card">
+    <p class="prompt">philip@lilius:~$ ./vapourware</p>
+    <div class="hero">
+      <svg viewBox="0 0 48 56" aria-hidden="true"><rect x="22.5" y="3" width="3" height="9" fill="#ffc600"/><circle cx="24" cy="5" r="4.5" fill="#ff9d00"/><rect x="4" y="11" width="40" height="34" rx="8" fill="#ffc600"/><rect x="10" y="20" width="10" height="10" rx="2" fill="#fff"/><rect x="28" y="20" width="10" height="10" rx="2" fill="#fff"/><rect x="9.5" y="19.5" width="11" height="4" fill="#ffc600"/><rect x="27.5" y="19.5" width="11" height="4" fill="#ffc600"/><rect x="15" y="25" width="4.5" height="4.5" fill="#0d1f2d"/><rect x="33" y="25" width="4.5" height="4.5" fill="#0d1f2d"/><rect x="16" y="36" width="16" height="3" fill="#0d1f2d"/><rect x="29" y="33" width="3" height="3" fill="#0d1f2d"/><rect x="11" y="45" width="8" height="9" fill="#ff9d00"/><rect x="29" y="45" width="8" height="9" fill="#ff9d00"/></svg>
+      <h1 id="h-title">VAPOUR<span>WARE</span></h1>
+    </div>
+    <p class="lede">It's demo day. The agent will now play twelve classic games, fully autonomously.</p>
+    <p>You are backstage. You are the cactus, the pipes, the floor and the question. Make it look good.</p>
+    <div class="row">
+      <button id="go" class="btn pri" type="button">Start the demo</button>
+      <button id="daily" class="btn" type="button">Today's pitch</button>
+    </div>
+    <p class="meta" id="best"></p>
+    <p class="fine">Three failed demos and the investors leave. Today's pitch is the same run for everyone.</p>
+  </div>
+</section>
+<section id="board" class="ov" aria-label="Board meeting"><div class="card"></div></section>
+<section id="over" class="ov" aria-label="Results"><div class="card"></div></section>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;padding:24px">The agent needs JavaScript. It would deny this.</p></noscript>
+<script>
+(()=>{'use strict';
+/* VAPOURWARE. The agent plays. You are everything else. One file, no assets. */
+const C={bg:'#193549',dk:'#122738',deep:'#0d1f2d',line:'#1f4662',ink:'#ffffff',dim:'#c3d3e0',yel:'#ffc600',org:'#ff9d00',blu:'#0088ff',cy:'#9effff',grn:'#3ad900',pnk:'#ff628c',pk2:'#ff9db5',pur:'#fb94ff'};
+const MONO='"Atkinson Hyperlegible Mono",ui-monospace,Menlo,Consolas,monospace';
+const SANS='"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",sans-serif';
+const SW=320,SH=400;
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AUTO=/[?&]autonomous\b/.test(location.search);
+const $=id=>document.getElementById(id);
+
+
+/* ---------- drawing helpers ---------- */
+function rr(g,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function box(g,x,y,w,h,col,r){g.fillStyle=col;if(r){rr(g,x,y,w,h,r);g.fill()}else g.fillRect(x,y,w,h)}
+function circ(g,x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);g.fill()}
+function txt(g,s,x,y,size,col,align,font,weight){g.font=`${weight||700} ${size}px ${font||MONO}`;g.fillStyle=col;g.textAlign=align||'left';g.textBaseline='middle';g.fillText(s,x,y)}
+function wrap(g,s,maxW,size,font,weight){g.font=`${weight||400} ${size}px ${font||SANS}`;const out=[];let line='';for(const w of String(s).split(' ')){const t=line?line+' '+w:w;if(g.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}if(line)out.push(line);return out}
+function bitmap(g,rows,cx,cy,px,col){g.fillStyle=col;const w=rows[0].length,h=rows.length;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(rows[y][x]==='X')g.fillRect(cx-w*px/2+x*px,cy-h*px/2+y*px,px+.4,px+.4)}
+
+/* The agent. cx = centre, by = feet, s = body width. */
+function agent(g,cx,by,s,o){o=o||{};const face=o.face||'smug',col=o.col||C.yel,w=s,h=s*.84,leg=o.fly?0:s*.2,x=cx-w/2,y=by-leg-h,ph=o.run;
+  if(leg){g.fillStyle=C.org;const a=ph==null?0:Math.max(0,Math.sin(ph))*leg*.75,b=ph==null?0:Math.max(0,-Math.sin(ph))*leg*.75;g.fillRect(cx-w*.3,by-leg-1,w*.2,leg+1-a);g.fillRect(cx+w*.1,by-leg-1,w*.2,leg+1-b)}
+  g.fillStyle=col;g.fillRect(cx-s*.035,y-s*.2,s*.07,s*.22);circ(g,cx,y-s*.22,s*.1,C.org);
+  if(o.wing!=null){const a=Math.sin(o.wing)*s*.16;g.fillStyle='#fff';rr(g,x-s*.22,y+h*.38+a,s*.32,s*.18,s*.08);g.fill();rr(g,x+w-s*.1,y+h*.38+a,s*.32,s*.18,s*.08);g.fill()}
+  box(g,x,y,w,h,col,s*.2);
+  const look=o.look==null?1:o.look,ey=y+h*.24,ew=s*.22,eh=face==='lose'?s*.3:s*.25;
+  for(const d of[-1,1]){const ex=cx+d*s*.21-ew/2;box(g,ex,ey,ew,eh,'#fff',s*.05);const pw=s*.11;box(g,ex+ew/2-pw/2+look*s*.04,ey+eh*.56-pw/2,pw,pw,C.deep);if(face==='smug')box(g,ex-.5,ey-.5,ew+1,eh*.36,col)}
+  const my=y+h*.74;g.fillStyle=C.deep;
+  if(face==='win'){g.beginPath();g.moveTo(cx-s*.2,my-s*.06);g.quadraticCurveTo(cx,my+s*.18,cx+s*.2,my-s*.06);g.closePath();g.fill()}
+  else if(face==='lose'){g.beginPath();g.ellipse(cx,my,s*.09,s*.1,0,0,TAU);g.fill()}
+  else{g.fillRect(cx-s*.17,my-s*.03,s*.34,s*.065);g.fillRect(cx+s*.11,my-s*.09,s*.065,s*.065)}}
+
+function cactus(g,x,gy,k){const H=42,y=gy-H*k;g.save();g.beginPath();g.rect(x-22,gy-60,44,60);g.clip();
+  box(g,x-6,y,12,H+4,C.grn,5);box(g,x-15,y+16,10,5,C.grn);box(g,x-15,y+6,5,14,C.grn,2);box(g,x+5,y+22,10,5,C.grn);box(g,x+10,y+11,5,15,C.grn,2);
+  g.fillStyle='rgba(0,0,0,.2)';g.fillRect(x+2,y+3,3,H);g.restore();
+  if(k<.97)box(g,x-12,gy-1,24,3,C.deep)}
+function car(g,x,y,len,col,dir,stop){box(g,x-len/2,y-13,len,26,col,6);g.fillStyle=C.deep;
+  g.fillRect(x-len/2+6,y-16,8,4);g.fillRect(x+len/2-14,y-16,8,4);g.fillRect(x-len/2+6,y+12,8,4);g.fillRect(x+len/2-14,y+12,8,4);
+  g.fillStyle='rgba(13,31,45,.6)';g.fillRect(dir>0?x+len/2-18:x-len/2+8,y-9,10,18);
+  if(stop){g.fillStyle='#ff3b3b';const bx=dir>0?x-len/2:x+len/2-3;g.fillRect(bx,y-10,3,6);g.fillRect(bx,y+4,3,6);txt(g,'!',x,y-25,18,C.ink,'center')}
+  else{g.fillStyle='#fff';const hx=dir>0?x+len/2-3:x-len/2;g.fillRect(hx,y-10,3,5);g.fillRect(hx,y+5,3,5)}}
+function block(g,x,y,col){g.fillStyle=col;g.fillRect(x+1,y+1,30,30);g.fillStyle='rgba(255,255,255,.28)';g.fillRect(x+1,y+1,30,4);g.fillRect(x+1,y+1,4,30);g.fillStyle='rgba(0,0,0,.28)';g.fillRect(x+1,y+27,30,4);g.fillRect(x+27,y+1,4,30)}
+function mine(g,x,y,k,boom){if(boom){g.fillStyle=C.org;g.beginPath();for(let i=0;i<16;i++){const a=i/16*TAU,r=i%2?22:40;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}g.closePath();g.fill()}
+  g.strokeStyle=C.pk2;g.lineWidth=3;for(let i=0;i<4;i++){const a=i/4*Math.PI+.4;g.beginPath();g.moveTo(x-Math.cos(a)*20*k,y-Math.sin(a)*20*k);g.lineTo(x+Math.cos(a)*20*k,y+Math.sin(a)*20*k);g.stroke()}
+  circ(g,x,y,14*k,C.deep);g.strokeStyle=C.pk2;g.lineWidth=2.5;g.beginPath();g.arc(x,y,14*k,0,TAU);g.stroke();circ(g,x-4*k,y-5*k,3*k,'#fff')}
+function cursor(g,x,y){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+21);g.lineTo(x+5,y+16);g.lineTo(x+9,y+24);g.lineTo(x+12.5,y+22.5);g.lineTo(x+8.5,y+14.5);g.lineTo(x+15,y+14.5);g.closePath();g.fillStyle='#fff';g.fill();g.strokeStyle=C.deep;g.lineWidth=1.5;g.stroke()}
+function icon(g,kind,cx,cy,r){
+  if(kind==='rock'){g.fillStyle=C.dim;g.beginPath();const p=[1,.86,1,.8,.95,1,.82,.92];for(let i=0;i<8;i++){const a=i/8*TAU-.3;g.lineTo(cx+Math.cos(a)*r*p[i],cy+Math.sin(a)*r*p[i]*.82)}g.closePath();g.fill();g.strokeStyle='rgba(13,31,45,.45)';g.lineWidth=r*.08;g.beginPath();g.moveTo(cx-r*.4,cy-r*.1);g.lineTo(cx,cy+r*.15);g.lineTo(cx+r*.45,cy-r*.2);g.stroke()}
+  else if(kind==='paper'){const w=r*1.5,h=r*1.9;box(g,cx-w/2,cy-h/2,w,h,'#fff',r*.08);g.fillStyle=C.dim;g.beginPath();g.moveTo(cx+w/2-r*.45,cy-h/2);g.lineTo(cx+w/2,cy-h/2+r*.45);g.lineTo(cx+w/2-r*.45,cy-h/2+r*.45);g.closePath();g.fill();g.fillStyle='#7d93a8';for(let i=0;i<4;i++)g.fillRect(cx-w/2+r*.22,cy-h/2+r*.62+i*r*.3,w-r*.44,r*.09)}
+  else{g.lineCap='round';g.strokeStyle=C.dim;g.lineWidth=r*.24;g.beginPath();g.moveTo(cx-r*.3,cy+r*.35);g.lineTo(cx+r*.6,cy-r*.95);g.moveTo(cx+r*.3,cy+r*.35);g.lineTo(cx-r*.6,cy-r*.95);g.stroke();g.strokeStyle=C.pk2;g.lineWidth=r*.2;g.beginPath();g.arc(cx-r*.5,cy+r*.62,r*.32,0,TAU);g.stroke();g.beginPath();g.arc(cx+r*.5,cy+r*.62,r*.32,0,TAU);g.stroke();g.lineCap='butt'}}
+const INV=['..X.....X..','...X...X...','..XXXXXXX..','.XX.XXX.XX.','XXXXXXXXXXX','X.XXXXXXX.X','X.X.....X.X','...XX.XX...'];
+
+/* ---------- audio: a few oscillators and some hold music ---------- */
+const AU={ctx:null,out:null,mute:false,next:0,step:0,nbuf:null};
+let QUIET=false;
+function auInit(){if(AU.ctx)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  try{AU.ctx=new A();AU.out=AU.ctx.createGain();AU.out.gain.value=.8;AU.out.connect(AU.ctx.destination);
+    const n=AU.ctx.sampleRate*.3|0,b=AU.ctx.createBuffer(1,n,AU.ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;AU.nbuf=b}catch(e){AU.ctx=null}}
+function tone(f,d,type,vol,when,f2){if(!AU.ctx||AU.mute||QUIET)return;try{const t=AU.ctx.currentTime+(when||0),o=AU.ctx.createOscillator(),g=AU.ctx.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AU.out);o.start(t);o.stop(t+d+.03)}catch(e){}}
+function noise(d,vol,when){if(!AU.ctx||AU.mute||QUIET||!AU.nbuf)return;try{const t=AU.ctx.currentTime+(when||0),s=AU.ctx.createBufferSource(),g=AU.ctx.createGain();s.buffer=AU.nbuf;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(g);g.connect(AU.out);s.start(t);s.stop(t+d+.02)}catch(e){}}
+const vib=n=>{try{if(navigator.vibrate)navigator.vibrate(n)}catch(e){}};
+const sfx={
+  pop(){tone(620,.06,'square',.05,0,980);vib(8)},
+  pew(){tone(880,.09,'square',.025,0,300)},
+  hit(){tone(190,.12,'sawtooth',.07,0,90);noise(.08,.05)},
+  line(){tone(523,.07,'square',.05);tone(784,.11,'square',.05,.07)},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.11,'square',.05,i*.07));tone(1568,.16,'triangle',.07,.3);tone(2093,.3,'triangle',.06,.38)},
+  lose(){tone(300,.5,'sawtooth',.07,0,70);noise(.25,.06)},
+  board(){[392,494,587].forEach((f,i)=>tone(f,.5,'triangle',.06,i*.03))},
+  over(){[523,494,466,440,330].forEach((f,i)=>tone(f,.34,'triangle',.08,i*.26))}};
+const CH=[[0,4,7],[-3,0,4],[-7,-3,0],[-5,-1,2]];
+function music(){if(!AU.ctx||AU.mute||QUIET)return;if(!(G.mode==='intro'||G.mode==='play'||G.mode==='result')){AU.next=0;return}
+  const now=AU.ctx.currentTime;if(AU.next<now)AU.next=now+.06;const sp=G.run?G.run.spd:1,d=60/(116+50*(sp-1))/2,N=n=>261.63*Math.pow(2,n/12);
+  while(AU.next<now+.25){const st=AU.step++,i=st%8,ch=CH[(st>>3)%4],w=AU.next-now;
+    if(i===0||i===3||i===6)tone(N(ch[0]-12),d*1.5,'triangle',.09,w);
+    const a=[0,1,2,1,3,2,1,2][i];tone(N((a===3?ch[0]+12:ch[a])+12),d*.7,'square',.016,w);
+    if(i%2)noise(.03,.02,w);AU.next+=d}}
+
+//<SIM>
+/* ---------- rules ----------
+   From here to the closing marker nothing touches the canvas, the DOM or the speakers unless draw() is called,
+   so test.js can run this part in Node exactly as it stands. */
+const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+function rng(seed){let a=seed>>>0;const f=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  f.range=(lo,hi)=>lo+(hi-lo)*f();f.int=(lo,hi)=>lo+Math.floor(f()*(hi-lo+1));f.pick=a=>a[Math.floor(f()*a.length)];
+  f.shuffle=arr=>{const b=arr.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(f()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};return f}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const FX={pop(){},pew(){},hit(){},line(){}}; // sound hooks; the page plugs the real ones in after the marker
+
+/* ---------- the twelve demos ----------
+   Each one: init(level, rng) -> state, step(state, dt, input) -> 'win' | 'lose' | undefined, draw(state, ctx, face).
+   The stage is 320 x 400. Doing nothing always loses. */
+const MG={
+dino:{name:'Dino Run',role:'the cactus',cmd:'Hide the cacti!',verb:'tap',
+  brag:['Jumping was deprecated last sprint.','I run. Obstacles are a you problem.'],
+  blame:['The cactus came out of nowhere. At walking pace.','Nobody briefed me on plants.'],
+  excuse:'The cactus incident is under review. The cactus has been let go.',
+  init(L,R){const n=L+1,v=150+18*L,c=[];let x=340+R.range(0,30);for(let i=0;i<n;i++){c.push({x,t:0,h:0});x+=R.range(125,185)-L*8}
+    return{c,v,ax:66,gy:300,scroll:0,dur:(c[n-1].x-66+60)/v+.3}},
+  step(s,dt,inp){
+    for(const p of inp.taps){let best=null,bd=1e9;
+      for(const c of s.c){if(c.x<s.ax-18||c.t>0)continue;const d=Math.abs(c.x-p.x);if(d<bd){bd=d;best=c}}
+      if(best&&bd>48){best=null;for(const c of s.c)if(c.x>=s.ax-18&&c.t<=0){best=c;break}}
+      if(best){best.t=.85;FX.pop()}}
+    s.scroll+=s.v*dt;let left=0;
+    for(const c of s.c){c.x-=s.v*dt;if(c.t>0)c.t-=dt;c.h=clamp(c.h+(c.t>0?1:-1)*dt*14,0,1);if(c.x>s.ax-30)left++;
+      if(c.h<.55&&Math.abs(c.x-s.ax)<17){s.hit=c;return'lose'}}
+    if(!left)return'win'},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);g.fillStyle=C.line;for(let i=0;i<6;i++){const x=((i*71-s.scroll*.15)%400+400)%400-40;rr(g,x,70+(i*53)%150,34,8,4);g.fill()}
+    box(g,0,s.gy,SW,SH-s.gy,C.bg);g.fillStyle=C.dim;g.fillRect(0,s.gy,SW,2);
+    g.fillStyle=C.line;for(let i=0;i<8;i++){const x=((i*53-s.scroll)%424+424)%424-50;g.fillRect(x,s.gy+16+(i%3)*14,18,3)}
+    for(const c of s.c)if(c.x>-30&&c.x<SW+30)cactus(g,c.x,s.gy,1-c.h);
+    agent(g,s.ax,s.gy,30,{face,run:s.res==='lose'?null:s.scroll*.12})}},
+
+flappy:{name:'Flappy',role:'the pipes',cmd:'Move the gap!',verb:'drag ↕',
+  brag:['Watch me fly. I have no idea how.','Altitude is a mindset.'],
+  blame:['The pipe was not in my training data.','I flew perfectly. The gap was late.'],
+  excuse:'The pipes and I have agreed to part ways.',
+  init(L,R){const n=L<2?2:3,gap=[0,126,116,112][L],v=118+14*L,ph=R.range(0,TAU),w=1.4+.1*L,bx=84,p=[];
+    for(let i=0;i<n;i++)p.push({x:310+i*(150-L*6)});
+    const s={p,gap,v,ph,w,bx,by:200+60*Math.sin(ph),gy:0,dur:(p[n-1].x-bx+40)/v+.3};
+    s.gy=200+60*Math.sin(w*((p[0].x-bx)/v)+ph)<200?300:100;return s},
+  step(s,dt,inp){s.gy=clamp(s.gy+inp.dy,70,330);s.by=200+60*Math.sin(s.w*s.t+s.ph);let left=0;
+    for(const p of s.p){p.x-=s.v*dt;if(p.x>s.bx-34)left++;if(Math.abs(p.x-s.bx)<30&&Math.abs(s.by-s.gy)>s.gap/2-11){s.hit=p;return'lose'}}
+    if(!left)return'win'},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);g.fillStyle=C.line;for(let i=0;i<5;i++){const x=((i*97-s.t*24)%420+420)%420-60;rr(g,x,40+(i*83)%300,46,10,5);g.fill()}
+    for(const p of s.p){const x=p.x-20,t=s.gy-s.gap/2,b=s.gy+s.gap/2;box(g,x,0,40,t,C.grn);box(g,x-4,t-16,48,16,C.grn,3);box(g,x,b,40,SH-b,C.grn);box(g,x-4,b,48,16,C.grn,3);
+      g.fillStyle='rgba(0,0,0,.22)';g.fillRect(x+28,0,12,Math.max(0,t-16));g.fillRect(x+28,b+16,12,SH-b-16)}
+    agent(g,s.bx,s.by+11,24,{face,fly:true,wing:s.res?0:s.t*16})}},
+
+frogger:{name:'Frogger',role:'the traffic',cmd:'Stop the cars!',verb:'tap',
+  brag:['I do not look both ways. I look forward.','Crossing roads is a solved problem.'],
+  blame:['Traffic remains an unsolved problem.','That car had no respect for my roadmap.'],
+  excuse:'I remain bullish on traffic.',
+  init(L,R){const hop=[0,.9,.8,.72][L],d0=.55,ly=k=>122+k*52,fx=160,cars=[],skip=L===1?R.int(0,3):-1;
+    for(let k=0;k<4;k++){if(k===skip)continue;const th=d0+(4-k)*hop+R.range(.2,.65)*hop,dir=k%2?1:-1,v=R.range(105,150)+L*18;
+      cars.push({k,x:fx-dir*v*th,v:dir*v,stop:false,col:R.int(0,3),len:R.pick([36,36,48])})}
+    return{hop,d0,cars,fx,pos:0,ly,dur:d0+5*hop+.3}},
+  step(s,dt,inp){
+    for(const p of inp.taps){let best=null,bd=70;for(const c of s.cars){if(c.stop||c.x<-14||c.x>334)continue;const dy=Math.abs(s.ly(c.k)-p.y),d=dy<=30?Math.min(60,Math.abs(c.x-p.x)*.2):Math.hypot(c.x-p.x,dy);if(d<bd){bd=d;best=c}}
+      if(best){best.stop=true;FX.pop()}}
+    for(const c of s.cars)if(!c.stop)c.x+=c.v*dt;
+    s.pos=clamp(Math.floor((s.t-s.d0)/s.hop),0,5);
+    if(s.pos>=1&&s.pos<=4){const k=4-s.pos;for(const c of s.cars)if(c.k===k&&Math.abs(c.x-s.fx)<c.len/2+11){s.hit=c;return'lose'}}
+    if(s.pos>=5)return'win'},
+  draw(s,g,face){box(g,0,0,SW,SH,C.deep);box(g,0,44,SW,52,'#14513a');txt(g,'FUNDING',160,71,14,C.dim,'center');box(g,0,304,SW,96,C.bg);
+    g.fillStyle=C.line;for(let k=1;k<4;k++)for(let x=6;x<SW;x+=40)g.fillRect(x,96+k*52-1,22,2);
+    g.fillStyle=C.dim;g.fillRect(0,95,SW,2);g.fillRect(0,303,SW,2);
+    for(const c of s.cars)car(g,c.x,s.ly(c.k),c.len,[C.pnk,C.cy,C.pur,C.org][c.col],c.v>0?1:-1,c.stop);
+    const yOf=p=>p<=0?334:p>=5?70:s.ly(4-p),f=clamp((s.t-s.d0-s.pos*s.hop)/.13,0,1),y=s.pos===0?334:lerp(yOf(s.pos-1),yOf(s.pos),f);
+    agent(g,s.fx,y+13-Math.sin(f*Math.PI)*8,24,{face,look:0})}},
+
+invaders:{name:'Invaders',role:'the invader',cmd:'Get shot!',verb:'drag ↔',
+  brag:['Target acquired. Eventually.','My aim is a rounding error away from perfect.'],
+  blame:['My aim is fine. The alien was evasive.','It refused to hold still. Unprofessional.'],
+  excuse:'The alien declined to be shot. We wish it well.',
+  init(L,R){return{ix:R()<.5?26:294,iy:92,cx:160,cd:R()<.5?-1:1,cv:45+12*L,ft:.45,fe:[0,.62,.56,.5][L],b:[],hits:0,need:[0,2,3,3][L],fl:0,dur:[0,6.4,6.6,6][L]}},
+  step(s,dt,inp){s.ix=clamp(s.ix+inp.dx,22,298);s.cx+=s.cd*s.cv*dt;if(s.cx>246){s.cx=246;s.cd=-1}if(s.cx<74){s.cx=74;s.cd=1}
+    s.ft-=dt;if(s.ft<=0){s.ft+=s.fe;s.b.push({x:s.cx,y:328});FX.pew()}
+    if(s.fl>0)s.fl-=dt;
+    for(let i=s.b.length-1;i>=0;i--){const b=s.b[i];b.y-=235*dt;
+      if(Math.abs(b.x-s.ix)<21&&Math.abs(b.y-s.iy)<13){s.b.splice(i,1);s.hits++;s.fl=.2;FX.hit();if(s.hits>=s.need)return'win'}
+      else if(b.y<30)s.b.splice(i,1)}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.deep);g.fillStyle=C.line;for(let i=0;i<26;i++)g.fillRect((i*127)%313+3,(i*71)%300+20,2,2);
+    if(s.res==='win'){g.strokeStyle=C.yel;g.lineWidth=4;for(let i=0;i<10;i++){const a=i/10*TAU;g.beginPath();g.moveTo(s.ix+Math.cos(a)*10,s.iy+Math.sin(a)*10);g.lineTo(s.ix+Math.cos(a)*30,s.iy+Math.sin(a)*30);g.stroke()}}
+    else{bitmap(g,INV,s.ix,s.iy,4,s.fl>0?'#fff':C.pur);for(let i=0;i<s.need;i++)box(g,s.ix-(s.need*10-4)/2+i*10,s.iy-30,6,6,i<s.need-s.hits?C.pk2:C.line)}
+    g.fillStyle=C.yel;for(const b of s.b)g.fillRect(b.x-2,b.y-8,4,14);
+    box(g,s.cx-3,330,6,24,C.cy);box(g,s.cx-22,350,44,9,C.cy,3);agent(g,s.cx,392,26,{face,look:0})}},
+
+tetris:{name:'Tetris',role:'the floor',cmd:'Line up the gap!',verb:'drag ↔',
+  brag:['I only press down. It is cleaner.','Rotation is technical debt.'],
+  blame:['The floor was in the wrong place.','I placed it perfectly. On the wrong floor.'],
+  excuse:'The floor let the whole team down.',
+  gap(s){return((s.gc+Math.round(s.off/32))%10+10)%10},
+  piece(s){const g0=this.gap(s);let pc;do{pc=s.R.int(0,10-s.gw)}while(Math.min((pc-g0+10)%10,(g0-pc+10)%10)<2);s.pc=pc;s.py=-64},
+  init(L,R){const s={R,gw:L===3?1:2,pieces:L===1?1:2,fall:[0,118,150,175][L],off:0,gc:R.int(0,9),pc:0,py:-64,done:0,clr:0};this.piece(s);s.dur=s.pieces*(320/s.fall+.4)+.3;return s},
+  step(s,dt,inp){
+    if(s.clr>0){s.clr-=dt;if(s.clr<=0){if(s.done>=s.pieces)return'win';s.gc=this.gap(s);s.off=0;this.piece(s)}return}
+    s.off+=inp.dx;s.py+=s.fall*dt;
+    if(s.py>=256){s.py=256;if(this.gap(s)===s.pc){s.off=Math.round(s.off/32)*32;s.done++;s.clr=.3;FX.line()}else return'lose'}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.deep);g.fillStyle='rgba(255,255,255,.05)';for(let i=1;i<10;i++)g.fillRect(i*32,0,1,384);
+    g.fillStyle='rgba(158,255,255,.08)';g.fillRect(s.pc*32,0,s.gw*32,320);
+    const cols=[C.pnk,C.org,C.pur,C.blu,C.grn];
+    for(let i=0;i<10;i++){const rel=((i-s.gc)%10+10)%10;if(rel<s.gw)continue;const x=((i*32+s.off)%320+320)%320;for(const xx of[x,x-320])if(xx>-32&&xx<320)for(let r=0;r<2;r++)block(g,xx,320+r*32,cols[i%5])}
+    box(g,0,384,SW,16,C.line);
+    const py=s.clr>0||s.res==='win'?320:s.py;for(let c=0;c<s.gw;c++)for(let r=0;r<2;r++)block(g,(s.pc+c)*32,py+r*32,C.cy);
+    if(s.clr>0){g.fillStyle=`rgba(255,255,255,${clamp(s.clr/.3,0,1)*.6})`;g.fillRect(0,320,SW,64)}
+    agent(g,292,46,24,{face,look:-1});txt(g,'↓',266,30,18,C.dim,'center')}},
+
+golf:{name:'Golf',role:'the hole',cmd:'Catch the ball!',verb:'drag',
+  brag:['Fore. Or five. Roughly.','I have read every book about golf.'],
+  blame:['The hole moved. I saw it.','Par is a social construct.'],
+  excuse:'The hole was moved by a third party. Legal is involved.',
+  sim(x,y,vx,vy,k){const pts=[];for(let i=0;i<600;i++){const dt=1/60;x+=vx*dt;y+=vy*dt;if(x<20){x=20;vx=-vx}if(x>300){x=300;vx=-vx}if(y<62){y=62;vy=-vy}const f=Math.exp(-k*dt);vx*=f;vy*=f;if(i%5===0)pts.push([x,y]);if(Math.hypot(vx,vy)<8)break}return{x,y,pts}},
+  init(L,R){const a=R.range(.12,[0,.5,.85,1][L])*(R()<.5?-1:1),v0=R.range(340,430)+L*25,k=1.45+L*.12;
+    const s={vx:Math.sin(a)*v0,vy:-Math.cos(a)*v0,k,bx:160,by:352,hit:false,sw:.85,hr:[0,19,17,15][L],hx:0,hy:0,trail:[],dur:4.8};
+    const e=this.sim(160,352,s.vx,s.vy,k);s.ex=e.x;s.ey=e.y;
+    for(let i=0;i<80;i++){s.hx=R.range(40,280);s.hy=R.range(80,270);let m=1e9;for(const p of e.pts)m=Math.min(m,Math.hypot(p[0]-s.hx,p[1]-s.hy));if(m>70)break}
+    return s},
+  step(s,dt,inp){s.hx=clamp(s.hx+inp.dx,20,300);s.hy=clamp(s.hy+inp.dy,62,330);
+    if(!s.hit){if(s.t>=s.sw){s.hit=true;FX.hit()}return}
+    s.bx+=s.vx*dt;s.by+=s.vy*dt;if(s.bx<20){s.bx=20;s.vx=-s.vx}if(s.bx>300){s.bx=300;s.vx=-s.vx}if(s.by<62){s.by=62;s.vy=-s.vy}
+    const f=Math.exp(-s.k*dt);s.vx*=f;s.vy*=f;const sp=Math.hypot(s.vx,s.vy);
+    if(s.trail.length<60&&(!s.trail.length||Math.hypot(s.bx-s.trail[s.trail.length-1][0],s.by-s.trail[s.trail.length-1][1])>10))s.trail.push([s.bx,s.by]);
+    if(Math.hypot(s.bx-s.hx,s.by-s.hy)<s.hr&&sp<300){s.bx=s.hx;s.by=s.hy;s.sunk=true;FX.line();return'win'}
+    if(sp<8)return'lose'},
+  draw(s,g,face){box(g,0,0,SW,SH,'#0e4a36');g.fillStyle='rgba(255,255,255,.045)';for(let i=0;i<7;i+=2)g.fillRect(0,i*58,SW,58);
+    g.strokeStyle='rgba(255,255,255,.3)';g.lineWidth=2;g.strokeRect(13,55,294,338);
+    g.fillStyle='rgba(255,255,255,.35)';for(const p of s.trail)g.fillRect(p[0]-1.5,p[1]-1.5,3,3);
+    circ(g,s.hx,s.hy,s.hr,'#04130e');g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.5;g.beginPath();g.arc(s.hx,s.hy,s.hr,0,TAU);g.stroke();
+    g.fillStyle='#fff';g.fillRect(s.hx-1,s.hy-36,2,36);g.fillStyle=C.pnk;g.beginPath();g.moveTo(s.hx+1,s.hy-36);g.lineTo(s.hx+19,s.hy-29);g.lineTo(s.hx+1,s.hy-22);g.closePath();g.fill();
+    if(!s.sunk){circ(g,s.bx+2,s.by+3,5,'rgba(0,0,0,.3)');circ(g,s.bx,s.by,5,'#fff')}
+    const a=s.hit?.9:lerp(-2.4,-.9,clamp(s.t/s.sw,0,1));g.strokeStyle=C.dim;g.lineWidth=3;g.beginPath();g.moveTo(140,366);g.lineTo(140+Math.sin(a)*-24,366+Math.cos(a)*24*(s.hit?-1:1));g.stroke();
+    agent(g,128,392,26,{face})}},
+
+quiz:{name:'Pub Quiz',role:'the question',cmd:'Fix the question!',verb:'tap',minReal:2.6,
+  brag:['I have never been wrong. The questions have.','Ask me anything. Then adjust.'],
+  blame:['The question was wrong. I have reported it.','I answered a better question than the one asked.'],
+  excuse:'Several questions were incorrect. I have corrected the record.',
+  Q:[['What is 2 + ___?','9','7',['2','4','5']],['What is 3 × ___?','12','4',['3','5','2']],['What is 10 − ___?','4','6',['4','7','3']],['What is half of ___?','21','42',['12','21','40']],
+    ['How many legs has a ___?','Eight','spider',['dog','hen','snake']],['The capital of ___ is what?','Paris','France',['Sweden','Peru','Japan']],['The capital of ___ is what?','Stockholm','Sweden',['Norway','Spain','Kenya']],
+    ['What colour is ___?','Yellow','a banana',['the sea','grass','coal']],['Which animal says ___?','A cow','moo',['woof','quack','meow']],['How many days are in ___?','28','February',['March','a week','June']],
+    ['What is the opposite of ___?','Cold','hot',['up','wet','loud']],['How many sides has a ___?','Three','triangle',['square','circle','cube']],['What do you get if you freeze ___?','Ice','water',['time','peas','assets']],
+    ['Who wrote ___?','Shakespeare','Hamlet',['Dracula','Ulysses','Emma']],['Which planet comes after ___?','Mars','Earth',['Venus','Saturn','Jupiter']],['How many minutes are in ___?','60','an hour',['a day','a mile','a pint']],
+    ['Which month follows ___?','May','April',['June','March','July']],['How many wheels has a ___?','Three','tricycle',['bicycle','car','boat']]],
+  init(L,R){const q=R.pick(this.Q),n=L===1?3:4,opts=R.shuffle([q[2],...R.shuffle(q[3]).slice(0,n-1)]),bh=n===3?56:50,gp=n===3?10:8,y0=396-n*(bh+gp);
+    return{q,ok:q[2],pick:null,btn:opts.map((o,i)=>({x:20,y:y0+i*(bh+gp),w:280,h:bh,o})),dur:[0,4.8,4.4,4][L]}},
+  step(s,dt,inp){if(s.pick!=null)return;for(const p of inp.taps)for(const b of s.btn)if(p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y-4&&p.y<=b.y+b.h+4){s.pick=b.o;FX.pop();return b.o===s.ok?'win':'lose'}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);box(g,12,10,296,84,C.bg,8);txt(g,'QUESTION',24,26,11,C.dim);
+    let x=24,y=52;g.font=`700 19px ${SANS}`;const sp=g.measureText(' ').width;
+    for(const w of s.q[0].split(' ')){const isB=w.includes('___'),str=isB?w.replace('___',s.pick!=null?s.pick:'_____'):w,ww=g.measureText(str).width;if(x+ww>298){x=24;y+=26}
+      g.fillStyle=isB?(s.pick==null?C.yel:s.pick===s.ok?C.grn:C.pk2):C.ink;g.textAlign='left';g.textBaseline='middle';g.fillText(str,x,y);x+=ww+sp}
+    agent(g,34,142,26,{face});box(g,60,104,248,38,C.ink,8);txt(g,`“${s.q[1]}.” Final answer.`,72,123,15,C.deep,'left',SANS,700);
+    for(const b of s.btn){const sel=s.pick===b.o;box(g,b.x,b.y,b.w,b.h,sel?(b.o===s.ok?C.grn:C.pk2):C.bg,10);g.strokeStyle=C.blu;g.lineWidth=2;rr(g,b.x,b.y,b.w,b.h,10);g.stroke();txt(g,b.o,b.x+b.w/2,b.y+b.h/2+1,19,sel?C.deep:C.ink,'center',SANS,700)}}},
+
+jump:{name:'High Jump',role:'the bar',cmd:'Lower the bar!',verb:'hold',
+  brag:['The bar is whatever I clear.','I have redefined high.'],
+  blame:['The bar was set by a human.','Expectations were not managed.'],
+  excuse:'The bar was unrealistic. We are lowering it going forward.',
+  init(L,R){const gy=330,apex=gy-R.range(96,120);return{gy,apex,band:[0,58,42,30][L],bar:apex-R.range(70,95),rate:[0,72,88,104][L],tj:[0,2.7,2.5,2.3][L],ax:20,ay:gy,dur:[0,3.9,3.7,3.5][L]}},
+  step(s,dt,inp){const cross=s.tj+.4;
+    if(inp.hold&&s.t<cross)s.bar+=s.rate*dt;
+    if(s.bar>s.apex+s.band){s.obv=true;return'lose'}
+    if(s.t<s.tj){s.ax=lerp(20,170,s.t/s.tj);s.ay=s.gy}
+    else{const u=Math.min(1,(s.t-s.tj)/.8);s.ax=lerp(170,282,u);s.ay=s.gy-(s.gy-s.apex)*4*u*(1-u);
+      if(!s.chk&&s.t>=cross){s.chk=true;if(s.bar<s.apex+3){s.crash=true;return'lose'}}
+      if(u>=1)return'win'}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);for(let i=0;i<44;i++)circ(g,(i*37)%330-4,36+(i%4)*15,5,i%3?C.line:'#28587a');
+    box(g,0,s.gy,SW,SH-s.gy,C.bg);g.fillStyle=C.dim;g.fillRect(0,s.gy,SW,2);
+    g.fillStyle=C.dim;for(let u=.04;u<1;u+=.08)g.fillRect(lerp(170,282,u)-1.5,s.gy-(s.gy-s.apex)*4*u*(1-u)-1.5,3,3);
+    box(g,256,s.gy-12,60,12,C.pur,4);
+    box(g,252,s.apex+3,7,s.band-3,C.grn);box(g,252,s.apex+s.band,7,s.gy-s.apex-s.band-12,C.pnk);
+    txt(g,'fine',264,s.apex+3+(s.band-3)/2,11,C.ink);txt(g,'obvious',264,Math.min(s.gy-22,s.apex+s.band+16),11,C.ink);
+    const top=s.apex-110;box(g,202,top,4,s.gy-top,C.dim);box(g,246,top,4,s.gy-top,C.dim);
+    g.save();g.translate(226,s.bar);if(s.crash)g.rotate(.5);box(g,-28,-3,56,6,C.yel,3);g.restore();
+    agent(g,s.ax,s.ay,28,{face,run:s.t<s.tj&&!s.res?s.t*18:null})}},
+
+sprint:{name:'100 Metres',role:'the finish line',cmd:'Bring the finish line!',verb:'swipe ←',
+  brag:['I am running. The track is slow.','My stride is optimised. Distance is pending.'],
+  blame:['The finish line never showed up.','I was fast. Geography was not.'],
+  excuse:'The finish line was not delivered on time.',
+  init(L){return{dist:[0,620,820,1000][L],sc:0,vel:0,ax:74,dur:[0,5,4.8,4.6][L]}},
+  step(s,dt,inp){if(inp.down){const d=Math.max(0,-inp.dx);s.sc+=d;if(dt>0)s.vel=lerp(s.vel,d/dt,.35)}else{s.sc+=s.vel*dt;s.vel*=Math.exp(-4*dt)}
+    if(s.sc>=s.dist){s.sc=s.dist;return'win'}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);for(let i=0;i<40;i++){const x=((i*29-s.sc*.3)%360+360)%360-20;circ(g,x,70+(i%4)*15,5,i%3?C.line:'#28587a')}
+    box(g,0,190,SW,160,C.bg);g.fillStyle=C.dim;g.fillRect(0,190,SW,2);g.fillRect(0,270,SW,2);g.fillRect(0,348,SW,2);
+    for(let m=1;m*100<s.dist;m++){const x=s.ax+m*100-s.sc;if(x>-40&&x<SW+10){g.fillStyle=C.line;g.fillRect(x,192,2,156);txt(g,m*10+' m',x+6,204,12,C.dim)}}
+    const fx=s.ax+18+s.dist-s.sc;
+    if(fx<SW+20){for(let i=0;i<20;i++)for(let j=0;j<2;j++)box(g,fx+j*8,190+i*8,8,8,(i+j)%2?'#fff':C.deep);box(g,fx-26,150,70,26,C.yel,4);txt(g,'FINISH',fx+9,164,14,C.deep,'center')}
+    else txt(g,'finish '+Math.ceil((s.dist-s.sc)/10)+' m →',308,164,14,C.yel,'right');
+    agent(g,s.ax,330,30,{face,run:s.res?null:s.t*22})}},
+
+mines:{name:'Minesweeper',role:'the mine',cmd:'Move the mine!',verb:'drag',
+  brag:['Minesweeper is solved. I just click.','I have a good feeling about this square.'],
+  blame:['Who puts a mine there?','My click was correct. The mine was not.'],
+  excuse:'The mine has been reclassified as a surprise feature.',
+  cxy(s,c){return{x:s.ox+(c%4)*s.cs+s.cs/2,y:s.oy+Math.floor(c/4)*s.cs+s.cs/2}},
+  snap(s,m){const p=this.cxy(s,m.c);m.x=p.x;m.y=p.y},
+  free(s,c){return c>=0&&c<16&&!s.rev[c]&&c!==s.target&&!s.mines.some(m=>m.c===c)},
+  aim(s){const c=s.mines.filter(m=>m!==s.held&&!s.rev[m.c]);let t;if(c.length)t=s.R.pick(c).c;else{const f=[];for(let i=0;i<16;i++)if(!s.rev[i])f.push(i);t=s.R.pick(f)}
+    s.target=t;s.from={x:s.cur.x,y:s.cur.y};s.ct=0},
+  cellAt(s,x,y){const cx=Math.floor((x-s.ox)/s.cs),cy=Math.floor((y-s.oy)/s.cs);return cx<0||cy<0||cx>3||cy>3?-1:cy*4+cx},
+  near(s,x,y){let b=-1,bd=1e9;for(let c=0;c<16;c++){if(!this.free(s,c))continue;const p=this.cxy(s,c),d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;b=c}}return b},
+  init(L,R){const s={R,cs:68,ox:24,oy:92,clicks:L,T:[0,1.9,1.55,1.3][L],done:0,rev:{},mines:[],held:null,cur:{x:296,y:44},from:null,ct:0,target:-1,mv:0};
+    const cells=R.shuffle([...Array(16).keys()]);for(let i=0;i<L;i++){const m={c:cells[i],x:0,y:0};this.snap(s,m);s.mines.push(m)}
+    this.aim(s);s.dur=L*(s.T+.5)+.5;return s},
+  step(s,dt,inp){
+    if(inp.pressed&&!s.held){let b=null,bd=46;for(const m of s.mines){const d=Math.hypot(m.x-inp.x,m.y-inp.y);if(d<bd){bd=d;b=m}}if(b){s.held=b;s.mv=0}}
+    if(s.held){const m=s.held;s.mv+=Math.abs(inp.dx)+Math.abs(inp.dy);if(inp.down){m.x+=inp.dx;m.y+=inp.dy}
+      if(inp.released||!inp.down){s.held=null;const old=m.c;m.c=-1;let c;
+        if(s.mv<10){const fr=[];for(let i=0;i<16;i++)if(this.free(s,i))fr.push(i);c=fr.length?pick(fr):old}
+        else{c=this.cellAt(s,m.x,m.y);if(!this.free(s,c))c=this.near(s,m.x,m.y)}
+        m.c=c<0?old:c;this.snap(s,m);FX.pop()}}
+    s.ct+=dt;const tp=this.cxy(s,s.target),u=clamp(s.ct/s.T,0,1),e=u*u*(3-2*u);s.cur.x=lerp(s.from.x,tp.x+6,e);s.cur.y=lerp(s.from.y,tp.y+8,e);
+    if(s.ct>=s.T+.22){const boom=s.mines.find(m=>m!==s.held&&m.c===s.target);if(boom){s.boom=boom;return'lose'}
+      s.rev[s.target]=1;s.done++;FX.line();if(s.done>=s.clicks){s.target=-1;return'win'}this.aim(s)}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);agent(g,292,84,26,{face,look:-1});txt(g,'clicks left '+(s.clicks-s.done),24,60,13,C.dim);
+    for(let c=0;c<16;c++){const x=s.ox+(c%4)*s.cs,y=s.oy+Math.floor(c/4)*s.cs,w=s.cs-2;
+      if(s.rev[c]){box(g,x+1,y+1,w,w,C.deep);let n=0;for(const m of s.mines){const dx=Math.abs(m.c%4-c%4),dy=Math.abs(Math.floor(m.c/4)-Math.floor(c/4));if(m.c>=0&&dx<=1&&dy<=1)n++}if(n)txt(g,String(n),x+s.cs/2,y+s.cs/2,24,C.cy,'center')}
+      else{box(g,x+1,y+1,w,w,C.bg);g.fillStyle='rgba(255,255,255,.16)';g.fillRect(x+1,y+1,w,4);g.fillRect(x+1,y+1,4,w);g.fillStyle='rgba(0,0,0,.28)';g.fillRect(x+1,y+w-3,w,4);g.fillRect(x+w-3,y+1,4,w)}
+      if(c===s.target){g.strokeStyle=C.ink;g.lineWidth=2;g.setLineDash([6,5]);g.strokeRect(x+6,y+6,s.cs-12,s.cs-12);g.setLineDash([])}}
+    for(const m of s.mines)mine(g,m.x,m.y,m===s.held?1.25:1,s.boom===m);
+    cursor(g,s.cur.x,s.cur.y)}},
+
+snake:{name:'Snake',role:'the apple',cmd:'Get eaten!',verb:'tap a square',
+  brag:['Turning is on the roadmap.','I go forward. It has always worked.'],
+  blame:['Walls are a legacy constraint.','I was promised an apple.'],
+  excuse:'Walls remain a known limitation.',
+  init(L,R){const d=R.pick([[1,0],[-1,0],[0,1],[0,-1]]),lane=R.int(2,7);let hx,hy;if(d[0]){hx=d[0]>0?2:7;hy=lane}else{hx=lane;hy=d[1]>0?2:7}
+    const body=[];for(let i=0;i<3;i++)body.push([hx-d[0]*i,hy-d[1]*i]);
+    return{N:10,cs:30,ox:10,oy:64,need:L,st:[0,.3,.25,.21][L],d,body,apple:null,acc:0,eaten:0,dur:9}},
+  turn(s){const h=s.body[0],N=s.N,o=s.d[0]?[[0,1],[0,-1]]:[[1,0],[-1,0]],room=d=>d[0]>0?N-1-h[0]:d[0]<0?h[0]:d[1]>0?N-1-h[1]:h[1];s.d=room(o[0])>=room(o[1])?o[0]:o[1]},
+  step(s,dt,inp){const h=s.body[0];
+    for(const p of inp.taps){let cx=Math.floor((p.x-s.ox)/s.cs),cy=Math.floor((p.y-s.oy)/s.cs);if(cx<-1||cy<-1||cx>s.N||cy>s.N)continue;cx=clamp(cx,0,s.N-1);cy=clamp(cy,0,s.N-1);
+      if(s.d[0]){if(Math.abs(cy-h[1])<=1&&(cx-h[0])*s.d[0]>=1)cy=h[1]}else if(Math.abs(cx-h[0])<=1&&(cy-h[1])*s.d[1]>=1)cx=h[0];
+      if(!s.body.some(b=>b[0]===cx&&b[1]===cy)){s.apple=[cx,cy];FX.pop()}}
+    s.acc+=dt;while(s.acc>=s.st){s.acc-=s.st;const hd=s.body[0],nx=hd[0]+s.d[0],ny=hd[1]+s.d[1];
+      if(nx<0||ny<0||nx>=s.N||ny>=s.N){s.crash=true;return'lose'}
+      s.body.unshift([nx,ny]);
+      if(s.apple&&s.apple[0]===nx&&s.apple[1]===ny){s.apple=null;s.eaten++;FX.line();if(s.eaten>=s.need)return'win';this.turn(s)}else s.body.pop()}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);txt(g,'apples '+s.eaten+'/'+s.need,12,34,14,C.dim);box(g,s.ox-4,s.oy-4,308,308,C.line,6);box(g,s.ox,s.oy,300,300,C.deep);
+    g.fillStyle='rgba(255,255,255,.04)';for(let i=1;i<10;i++){g.fillRect(s.ox+i*30,s.oy,1,300);g.fillRect(s.ox,s.oy+i*30,300,1)}
+    const h=s.body[0];g.fillStyle='rgba(255,198,0,.13)';for(let k=1;k<10;k++){const x=h[0]+s.d[0]*k,y=h[1]+s.d[1]*k;if(x<0||y<0||x>9||y>9)break;g.fillRect(s.ox+x*30+3,s.oy+y*30+3,24,24)}
+    for(let i=s.body.length-1;i>=0;i--){const b=s.body[i];box(g,s.ox+b[0]*30+2,s.oy+b[1]*30+2,26,26,i?C.grn:C.yel,6)}
+    const ex=s.ox+h[0]*30+15,ey=s.oy+h[1]*30+15,px=-s.d[1],py=s.d[0];for(const k of[-1,1]){box(g,ex+s.d[0]*5+px*k*6-3.5,ey+s.d[1]*5+py*k*6-3.5,7,7,'#fff');box(g,ex+s.d[0]*7+px*k*6-2,ey+s.d[1]*7+py*k*6-2,4,4,C.deep)}
+    if(s.apple){const ax=s.ox+s.apple[0]*30+15,ay=s.oy+s.apple[1]*30+16;circ(g,ax,ay,10,C.pnk);box(g,ax-1,ay-15,3,7,C.grn);circ(g,ax-4,ay-4,2.5,'#fff')}}},
+
+rps:{name:'Rock Paper Scissors',role:'the loser',cmd:'Lose on purpose!',verb:'tap',minReal:2.2,K:['rock','paper','scissors'],
+  brag:['I have studied the meta. I always win.','My win rate is 100%. Check the deck.'],
+  blame:['You were meant to lose. To me.','That result will not be in the deck.'],
+  excuse:'My opponent failed to lose as agreed.',
+  init(L,R){const a=R.int(0,2),order=R.shuffle([0,1,2]);return{a,rev:.9,pick:null,btn:order.map((k,i)=>({k,x:14+i*100,y:286,w:92,h:100})),dur:.9+[0,2.6,2.2,1.9][L]}},
+  step(s,dt,inp){if(s.t<s.rev||s.pick!=null)return;
+    for(const p of inp.taps)for(const b of s.btn)if(p.x>=b.x-3&&p.x<=b.x+b.w+3&&p.y>=b.y-6&&p.y<=b.y+b.h+6){s.pick=b.k;FX.pop();return(b.k+1)%3===s.a?'win':'lose'}},
+  draw(s,g,face){box(g,0,0,SW,SH,C.dk);agent(g,92,172,70,{face});const rev=s.t>=s.rev;
+    if(!rev){const k=Math.min(2,Math.floor(s.t/s.rev*3));txt(g,['Rock…','paper…','scissors…'][k],226,84,19,C.dim,'center',SANS,700);icon(g,'rock',226,136+Math.abs(Math.sin(s.t/s.rev*Math.PI*3))*-16,30)}
+    else{txt(g,'It throws',226,62,15,C.dim,'center',SANS,700);icon(g,this.K[s.a],226,118,36);txt(g,this.K[s.a].toUpperCase(),226,178,17,C.yel,'center')}
+    txt(g,rev?'Pick the one that loses':'Wait for it',160,246,16,C.ink,'center',SANS,700);
+    for(const b of s.btn){const sel=s.pick===b.k,good=(b.k+1)%3===s.a;box(g,b.x,b.y,b.w,b.h,sel?(good?C.grn:C.pk2):C.bg,10);g.strokeStyle=C.blu;g.lineWidth=2;rr(g,b.x,b.y,b.w,b.h,10);g.stroke();
+      icon(g,this.K[b.k],b.x+b.w/2,b.y+40,22);txt(g,this.K[b.k],b.x+b.w/2,b.y+84,14,sel?C.deep:C.ink,'center')}}}
+};
+
+/* Honest players. test.js uses them, and so does anyone who adds ?autonomous to the URL. */
+const BOT={
+  dino:s=>{for(const c of s.c)if(c.x>=s.ax-18&&c.t<=0){if(c.x-s.ax<52)return{tap:[c.x,280]};break}},
+  flappy:s=>({dy:clamp(s.by-s.gy,-9,9),down:true}),
+  frogger:s=>{for(const c of s.cars)if(!c.stop&&c.x>12&&c.x<308&&Math.abs(c.x-s.fx)>46)return{tap:[c.x,s.ly(c.k)]}},
+  invaders:s=>{const b=s.b.find(b=>b.y>s.iy-8),tx=b?b.x:s.cx;return{dx:clamp(tx-s.ix,-10,10),down:true}},
+  tetris:(s,mg)=>{if(s.clr>0)return;let d=((s.pc-mg.gap(s))%10+10)%10;if(d>5)d-=10;const want=(Math.round(s.off/32)+d)*32;return{dx:clamp(want-s.off,-12,12),down:true}},
+  golf:(s,mg)=>{const e=s.hit?mg.sim(s.bx,s.by,s.vx,s.vy,s.k):{x:s.ex,y:s.ey};return{dx:clamp(e.x-s.hx,-8,8),dy:clamp(e.y-s.hy,-8,8),down:true}},
+  quiz:s=>{if(s.t<.4)return;const b=s.btn.find(b=>b.o===s.ok);return{tap:[b.x+b.w/2,b.y+b.h/2]}},
+  jump:s=>({down:s.bar<s.apex+3+s.band*.45}),
+  sprint:()=>({dx:-13,down:true}),
+  mines:s=>{const m=s.mines.find(m=>m.c===s.target&&m!==s.held);if(m)return{tap:[m.x,m.y]}},
+  snake:s=>{const h=s.body[0],a=s.apple;if(a&&(s.d[0]?a[1]===h[1]&&(a[0]-h[0])*s.d[0]>0:a[0]===h[0]&&(a[1]-h[1])*s.d[1]>0))return;
+    const cx=clamp(h[0]+s.d[0]*4,0,9),cy=clamp(h[1]+s.d[1]*4,0,9);return{tap:[s.ox+cx*s.cs+15,s.oy+cy*s.cs+15]}},
+  rps:s=>{if(s.t<s.rev+.2)return;const b=s.btn.find(b=>(b.k+1)%3===s.a);return{tap:[b.x+b.w/2,b.y+b.h/2]}}};
+function botInput(id,s){const o=BOT[id](s,MG[id])||{},t=o.tap;return{down:!!o.down,hold:!!o.down,x:t?t[0]:0,y:t?t[1]:0,dx:o.dx||0,dy:o.dy||0,pressed:!!t,released:!!t,taps:t?[{x:t[0],y:t[1]}]:[]}}
+/* Advance one demo by gdt seconds of game time, in slices no longer than a 60 Hz frame. */
+function advance(mg,s,gdt,inp){let rem=gdt,res,first=true;const tdx=inp.dx,tdy=inp.dy;
+  while(rem>1e-7&&!res){const h=Math.min(rem,1/60);rem-=h;s.t+=h;inp.dx=tdx*h/gdt;inp.dy=tdy*h/gdt;res=mg.step(s,h,inp);if(!res&&s.t>=s.dur)res='lose';
+    if(first){first=false;inp.pressed=inp.released=false;inp.taps=[]}}
+  return res}
+//</SIM>
+Object.assign(FX,{pop:sfx.pop,pew:sfx.pew,hit:sfx.hit,line:sfx.line});
+
+/* ---------- words ---------- */
+const WIN=['Nailed it. All me.','As predicted by my benchmarks.','Zero human involvement.','I would like to thank myself.','Flawless. Put it in the deck.','This is what autonomy looks like.','No further questions.','Another job automated away.'];
+const LOSE=['A learning opportunity. For someone.','The environment was misconfigured.','I would call that an edge case.','We will fix it in post.'];
+const PRE=['Omni','Synth','Hyper','Neuro','Quant','Vibe','Cogni','Zen','Agent','Loop','Prompt','Stack'];
+const SUF=['ly','ify','forge','mind','flow','loop','base','scale','.ai','sy','hub','bot'];
+const BIG=['Uber','Spotify','Tinder','Airbnb','Netflix','IKEA','Duolingo'];
+const DULL=['spreadsheets','invoices','procurement','meetings','parking','compliance','pension funds','stand-ups','expense claims','printer drivers','cookie banners'];
+const BOARD=[
+  {t:"Add 'AI' to the name. Again.",d:'Every win is worth 40% more. Demos run 8% faster.',f:r=>{r.gain*=1.4;r.spdMod*=1.08;r.startup+=' AI'}},
+  {t:'Hire a human. Quietly.',d:'One more investor confidence.',ok:r=>r.conf<5,f:r=>{r.conf++}},
+  {t:'Issue a press release',d:'The next demo is double or nothing. Win and the gain is tripled. Fail and it costs two confidence.',f:r=>{r.don=true}},
+  {t:"Call the bugs 'emergent behaviour'",d:'The next failed demo costs nothing.',ok:r=>!r.shield,f:r=>{r.shield=true}},
+  {t:'Go into stealth mode',d:'Demos run 15% slower. The valuation takes a 30% haircut.',ok:r=>r.spdMod>.7,f:r=>{r.spdMod*=.85;r.val*=.7}},
+  {t:'Acquire a competitor',d:'Triple the valuation now. It costs one confidence.',ok:r=>r.conf>=2,f:r=>{r.val*=3;r.conf--}}];
+function money(v){const u=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];let i=0;while(v>=999.5&&i<u.length-1){v/=1000;i++}return'$'+(v>=100?Math.round(v):v>=10?v.toFixed(1):v.toFixed(2))+u[i]}
+function round(v){return v<1e6?'Pre-seed':v<1e7?'Seed':v<5e7?'Series A':v<2.5e8?'Series B':v<1e9?'Series C':v<1e10?'Unicorn':v<1e11?'Decacorn':v<1e12?'Too big to fail':v<1e14?'Bigger than Sweden':v<1e15?'All the money':'More than all the money'}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const plural=n=>n===1?'':'s';
+
+/* ---------- state ---------- */
+const store={get(){try{return JSON.parse(localStorage.getItem('vapourware')||'{}')||{}}catch(e){return{}}},set(o){try{localStorage.setItem('vapourware',JSON.stringify(o))}catch(e){}}};
+const SAVE=store.get();
+const G={mode:'title',run:null,mg:null,s:null,id:null,L:1,R:null,pt:0,introDur:1,resDur:1,say:'Ready when you are. I am always ready.',delta:'',shake:0,seen:{},last:0};
+const P={id:null,down:false,fresh:false,x:0,y:0,lx:0,ly:0,dx:0,dy:0,pressed:false,released:false,taps:[]};
+const V={};
+const cv=$('c'),ctx=cv.getContext('2d');
+const MASCOT=document.querySelector('.hero svg').outerHTML;
+const flush=()=>{P.dx=P.dy=0;P.pressed=P.released=false;P.taps.length=0};
+const live=t=>{$('live').textContent=t};
+const hide=()=>document.querySelectorAll('.ov').forEach(e=>e.classList.remove('on'));
+const show=id=>{hide();const e=$(id);e.classList.add('on');e.scrollTop=0;const b=e.querySelector('button');if(b&&!('ontouchstart' in window))b.focus()};
+
+function resize(){const vw=window.innerWidth,vh=window.innerHeight,dpr=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
+  const sc=Math.min(vw/360,vh/640),LH=vh/sc,top=($('probe').offsetHeight||0)/sc,extra=Math.max(0,LH-(top+86+SH+104));
+  V.dpr=dpr;V.sc=sc;V.ox=(vw-360*sc)/2;V.LH=LH;V.top=top+extra*.3;V.sx=20;V.sy=V.top+86}
+
+/* ---------- the run ---------- */
+function newRun(daily){const d=new Date(),ds=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(),seed=daily?ds:(Math.random()*2147483647)|0,R=rng(seed);
+  G.run={seed,daily:daily?ds:0,RB:rng(seed+977),startup:R.pick(PRE)+R.pick(SUF),pitch:`the ${R.pick(BIG)} of ${R.pick(DULL)}`,demo:0,wins:0,conf:3,val:5e5,shown:5e5,peak:5e5,spd:1,spdMod:1,gain:1,shield:false,don:false,bag:[],last:null,winsBy:{},failsBy:{}};
+  hide();nextDemo()}
+function speed(r){return clamp((1+.04*r.wins)*r.spdMod,.7,2.1)}
+function nextDemo(){const r=G.run;r.demo++;
+  if(!r.bag.length){r.bag=r.RB.shuffle(Object.keys(MG));if(r.bag[r.bag.length-1]===r.last)r.bag.unshift(r.bag.pop());
+    if(r.demo===1&&!SAVE.n&&!r.daily){r.bag.splice(r.bag.indexOf('dino'),1);r.bag.push('dino')}}
+  const id=r.bag.pop(),L=r.demo<=6?1:r.demo<=14?2:3,R=rng(r.seed*31+r.demo*7919),mg=MG[id];r.last=id;
+  G.id=id;G.mg=mg;G.L=L;G.R=R;G.s=mg.init(L,R);G.s.t=0;G.s.res=null;G.mode='intro';G.pt=0;
+  G.introDur=(G.seen[id]?1.3:2.2)/(1+(r.spd-1)*.5);G.seen[id]=1;G.delta='';
+  G.say=r.demo===1?`Good evening, investors. We are ${r.startup}, ${r.pitch}.`:R.pick(mg.brag);flush();
+  live(`Demo ${r.demo}, ${mg.name}. You are ${mg.role}. ${mg.cmd}`)}
+function finish(res){const r=G.run,s=G.s;s.res=res;G.mode='result';G.pt=0;G.resDur=1.3/(1+(r.spd-1)*.5);
+  if(res==='win'){r.wins++;r.winsBy[G.id]=(r.winsBy[G.id]||0)+1;const old=r.val;r.val*=(1.42+.08*G.L)*r.gain*(r.don?3:1)*G.R.range(.94,1.08);r.peak=Math.max(r.peak,r.val);
+    G.delta='+'+money(r.val-old);G.say=pick(WIN);sfx.win()}
+  else{r.failsBy[G.id]=(r.failsBy[G.id]||0)+1;
+    if(r.shield&&!r.don){r.shield=false;G.delta='emergent behaviour';G.say='That was not a bug. That was emergent behaviour.'}
+    else{const n=r.don?2:1;r.conf=Math.max(0,r.conf-n);G.delta='confidence −'+n;G.say=pick(G.mg.blame.concat(LOSE))}
+    sfx.lose();vib(120);if(!RM)G.shake=.35}
+  r.don=false;r.spd=speed(r);live((res==='win'?'Autonomous. ':'Human error. ')+G.delta+'. '+G.say)}
+function afterResult(){const r=G.run;if(r.conf<=0)return gameOver();if(r.demo%5===0)return board();nextDemo()}
+function board(){const r=G.run;G.mode='board';sfx.board();const R=rng(r.seed*17+r.demo*101),opts=R.shuffle(BOARD.filter(b=>!b.ok||b.ok(r))).slice(0,3),el=$('board').querySelector('.card');
+  el.innerHTML=`<p class="prompt">calendar: board meeting (could have been an email)</p><h2>Board meeting</h2><p>${esc(r.startup)}, ${esc(r.pitch)}, is at <b>${money(r.val)}</b>. The deck calls this “${round(r.val)}”. The board has ideas. Pick one.</p>`+
+    opts.map((o,i)=>`<button class="opt" type="button" data-i="${i}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('');
+  el.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{opts[+b.dataset.i].f(r);r.spd=speed(r);r.peak=Math.max(r.peak,r.val);if(r.conf<=0)return gameOver();hide();nextDemo()});
+  show('board')}
+function post(r){const top=k=>Object.keys(k).sort((a,b)=>k[b]-k[a])[0],worst=top(r.failsBy),best=top(r.winsBy),open=pick(['Thrilled to announce','Humbled to share','Proud to confirm','Excited to reveal']);
+  let body=r.wins?`${open} that I completed ${r.wins} live demo${plural(r.wins)} at Demo Day, fully autonomously, taking ${r.startup} to a ${money(r.peak)} valuation.`:`${open} that my live demo ended sooner than planned. Sometimes the boldest move is to fail at once.`;
+  if(worst)body+=' '+MG[worst].excuse;body+=' No humans were involved at any point.';
+  return{body,comment:best?`I was ${MG[best].role}.`:'I was there. I saw.'}}
+function gameOver(){const r=G.run;G.mode='over';G.s=null;sfx.over();SAVE.n=(SAVE.n||0)+1;const nb=r.wins>0&&!(SAVE.best>=r.peak);if(nb){SAVE.best=r.peak;SAVE.bestN=r.wins}store.set(SAVE);
+  const p=post(r),likes=Math.round(40+r.wins*r.wins*7.3),el=$('over').querySelector('.card');
+  el.innerHTML=`<p class="prompt">philip@lilius:~$ echo $? &nbsp;1</p><h2>The round has collapsed.</h2>
+    <p class="big">${esc(r.startup)} peaked at <b>${money(r.peak)}</b></p>
+    <p class="meta">${round(r.peak)} · ${r.wins} demo${plural(r.wins)} survived${r.daily?' · today’s pitch':''}${nb?' · new best':SAVE.best?' · best '+money(SAVE.best):''}</p>
+    <div class="post"><div class="who">${MASCOT}<div><b>The Agent</b><span>Fully Autonomous Agent at ${esc(r.startup)}</span></div></div>
+    <p>${esc(p.body)}</p><p class="tags">#agentic #fullyautonomous #humbled</p><p class="likes">${likes} reactions · 1 comment</p>
+    <p class="cm"><b>You</b>${esc(p.comment)}</p></div>
+    <div class="row"><button class="btn pri" type="button" id="again">Pitch again</button><button class="btn" type="button" id="share">Share</button><button class="btn" type="button" id="menu">Menu</button></div>
+    <p class="fine" id="shared" role="status"></p>`;
+  $('again').onclick=()=>newRun(!!r.daily);$('menu').onclick=()=>{titleBest();show('title')};
+  $('share').onclick=async()=>{const url=/^https?:/.test(location.href)?location.href.split(/[?#]/)[0]:'',text=`VAPOURWARE\n${r.startup} peaked at ${money(r.peak)} on demo day. ${r.wins} demo${plural(r.wins)}, fully autonomous.\n${p.comment}`+(url?'\n'+url:'');
+    try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(text);$('shared').textContent='Copied.'}catch(e){$('shared').textContent=text}};
+  live('The round has collapsed. '+p.body);show('over')}
+function titleBest(){$('best').textContent=SAVE.best?`Best so far: ${money(SAVE.best)} after ${SAVE.bestN} demo${plural(SAVE.bestN)}.`:''}
+
+/* ---------- frame ---------- */
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.034,Math.max(0,(now-G.last)/1000)||0);G.last=now;const r=G.run;
+  if(G.mode==='intro'){G.pt+=dt;if(G.pt>=G.introDur){G.mode='play';P.fresh=false;flush()}}
+  else if(G.mode==='play'){const mg=G.mg,s=G.s,sp=Math.min(r.spd,mg.minReal?s.dur/mg.minReal:9);
+    const inp=AUTO?botInput(G.id,s):{down:P.down,hold:P.down&&P.fresh,x:P.x,y:P.y,dx:P.dx,dy:P.dy,pressed:P.pressed,released:P.released,taps:P.taps.slice()};
+    const res=advance(mg,s,dt*sp,inp);if(res)finish(res)}
+  else if(G.mode==='result'){G.pt+=dt;if(G.pt>=G.resDur)afterResult()}
+  if(G.shake>0)G.shake-=dt;
+  if(r)r.shown+=(r.val-r.shown)*Math.min(1,dt*7);
+  flush();render()}
+
+function drawHUD(g){const r=G.run,y=V.top;if(!r)return;
+  let fs=14;g.font=`700 ${fs}px ${MONO}`;while(fs>9&&g.measureText(r.startup).width>270){fs--;g.font=`700 ${fs}px ${MONO}`}txt(g,r.startup,20,y+16,fs,C.cy);txt(g,money(r.shown),20,y+45,30,C.yel);
+  txt(g,'confidence',296,y+30,11,C.dim,'right');const n=Math.max(3,r.conf);
+  for(let i=0;i<n;i++){const x=289-i*20,yy=y+48;if(i<r.conf)circ(g,x,yy,7,C.yel);else{g.strokeStyle=C.dim;g.lineWidth=2;g.beginPath();g.arc(x,yy,6,0,TAU);g.stroke()}}
+  if(r.shield){g.strokeStyle=C.cy;g.lineWidth=2;g.beginPath();g.arc(289-n*20,y+48,6,0,TAU);g.stroke();circ(g,289-n*20,y+48,2.5,C.cy)}
+  txt(g,round(r.val),20,y+71,12,C.dim);txt(g,`demo ${String(r.demo).padStart(2,'0')} · ×${r.spd.toFixed(2)}`,340,y+71,12,C.dim,'right')}
+function drawIntro(g){const mg=G.mg;g.fillStyle='rgba(13,31,45,.94)';g.fillRect(0,0,SW,SH);
+  const fl=[];if(G.run.don)fl.push('DOUBLE OR NOTHING');if(G.run.shield)fl.push('ONE FREE FAILURE');if(fl.length)txt(g,fl.join(' · '),160,60,12,C.pk2,'center');
+  txt(g,`DEMO ${G.run.demo} · ${mg.name.toUpperCase()}`,160,92,13,C.dim,'center');txt(g,'YOU ARE',160,138,16,C.cy,'center');
+  let size=32;const role=mg.role.toUpperCase();g.font=`700 ${size}px ${MONO}`;while(size>18&&g.measureText(role).width>292){size-=2;g.font=`700 ${size}px ${MONO}`}
+  txt(g,role,160,176,size,C.yel,'center');
+  wrap(g,mg.cmd,288,24,SANS,700).forEach((l,i)=>txt(g,l,160,232+i*30,24,C.ink,'center',SANS,700));
+  const v=mg.verb.toUpperCase();g.font=`700 14px ${MONO}`;const w=g.measureText(v).width+26;box(g,160-w/2,284,w,30,C.cy,15);txt(g,v,160,299.5,14,C.deep,'center')}
+function drawResult(g){const win=G.s.res==='win',col=win?C.grn:C.pk2,k=RM?1:Math.min(1,G.pt/.12);
+  g.fillStyle=win?'rgba(58,217,0,.10)':'rgba(255,98,140,.16)';g.fillRect(0,0,SW,SH);
+  const label=win?'AUTONOMOUS':'HUMAN ERROR';g.save();g.translate(160,150);g.rotate(-.09);g.scale(1+(1-k)*.5,1+(1-k)*.5);
+  g.font=`700 30px ${MONO}`;const w=g.measureText(label).width+30;box(g,-w/2,-28,w,56,'rgba(13,31,45,.94)',8);g.strokeStyle=col;g.lineWidth=3;rr(g,-w/2,-28,w,56,8);g.stroke();txt(g,label,0,1,30,col,'center');g.restore();
+  if(G.delta){g.font=`700 18px ${MONO}`;const w2=g.measureText(G.delta).width+22;box(g,160-w2/2,198,w2,32,'rgba(13,31,45,.94)',6);txt(g,G.delta,160,214.5,18,C.ink,'center')}}
+function drawPanel(g){const y=V.sy+SH+10,playing=G.s&&G.mode==='play';box(g,20,y,320,8,C.dk,4);
+  if(playing){const f=clamp(1-G.s.t/G.s.dur,0,1);if(f>0)box(g,20,y,320*f,8,f<.25?C.pnk:C.yel,4)}
+  const py=y+22,face=G.s&&G.s.res==='win'?'win':G.s&&G.s.res==='lose'?'lose':'smug';agent(g,44,py+60,42,{face});
+  box(g,78,py,262,68,C.dk,10);g.beginPath();g.moveTo(79,py+26);g.lineTo(67,py+35);g.lineTo(79,py+42);g.closePath();g.fill();
+  const lines=wrap(g,G.say||'',240,15,SANS,400).slice(0,3),lh=19,y0=py+34.5-(lines.length-1)*lh/2;lines.forEach((l,i)=>txt(g,l,90,y0+i*lh,15,C.ink,'left',SANS,400))}
+function render(){const g=ctx;g.setTransform(1,0,0,1,0,0);g.fillStyle=C.dk;g.fillRect(0,0,cv.width,cv.height);
+  g.setTransform(V.dpr*V.sc,0,0,V.dpr*V.sc,V.dpr*V.ox,0);box(g,0,0,360,V.LH+2,C.bg);drawHUD(g);
+  let shx=0,shy=0;if(G.shake>0){shx=(Math.random()-.5)*9;shy=(Math.random()-.5)*9}
+  g.save();g.translate(V.sx+shx,V.sy+shy);box(g,-4,-4,SW+8,SH+8,C.blu,10);g.save();rr(g,0,0,SW,SH,7);g.clip();
+  if(G.s&&(G.mode==='intro'||G.mode==='play'||G.mode==='result')){G.mg.draw(G.s,g,G.s.res==='win'?'win':G.s.res==='lose'?'lose':'smug');if(G.mode==='intro')drawIntro(g);else if(G.mode==='result')drawResult(g)}
+  else{box(g,0,0,SW,SH,C.dk);agent(g,160,220,72,{});txt(g,'stand by',160,262,16,C.dim,'center')}
+  g.restore();g.restore();drawPanel(g)}
+
+/* ---------- input ---------- */
+const toStage=e=>({x:(e.clientX-V.ox)/V.sc-V.sx,y:e.clientY/V.sc-V.sy});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();const p=toStage(e);P.taps.push(p);
+  if(P.id==null){P.id=e.pointerId;P.down=true;P.fresh=true;P.pressed=true;P.x=P.lx=p.x;P.y=P.ly=p.y;try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==P.id)return;const p=toStage(e);P.dx+=p.x-P.lx;P.dy+=p.y-P.ly;P.x=P.lx=p.x;P.y=P.ly=p.y});
+const up=e=>{if(e.pointerId!==P.id)return;P.id=null;P.down=false;P.released=true};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+window.addEventListener('blur',()=>{P.id=null;P.down=false});
+window.addEventListener('pointerdown',()=>{auInit();if(AU.ctx&&AU.ctx.state==='suspended'&&!document.hidden)AU.ctx.resume()},true);
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(!AU.ctx)return;try{if(document.hidden)AU.ctx.suspend();else AU.ctx.resume()}catch(e){}});
+window.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>setTimeout(resize,200));
+if(window.visualViewport)window.visualViewport.addEventListener('resize',resize);
+
+const muteBtn=$('mute');AU.mute=!!SAVE.mute;muteBtn.setAttribute('aria-pressed',String(AU.mute));
+muteBtn.onclick=()=>{AU.mute=!AU.mute;SAVE.mute=AU.mute;store.set(SAVE);muteBtn.setAttribute('aria-pressed',String(AU.mute))};
+$('go').onclick=()=>newRun(false);$('daily').onclick=()=>newRun(true);
+
+titleBest();resize();setInterval(music,70);requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
